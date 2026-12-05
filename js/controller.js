@@ -17,7 +17,7 @@
     ? 'Ακόμα συνδέεται… Έλεγξε ότι το κινητό έχει internet.'
     : 'Ακόμα συνδέεται… Βάλε το κινητό στο ίδιο Wi‑Fi με την τηλεόραση (όχι δεδομένα κινητής ή Wi‑Fi επισκεπτών).';
 
-  function show(id) { ['#scrJoin', '#scrWait', '#scrPad', '#scrTap', '#scrRun', '#scrPlat', '#scrChoice', '#scrCards'].forEach((s) => ($(s).hidden = s !== id)); }
+  function show(id) { ['#scrJoin', '#scrWait', '#scrPad', '#scrTap', '#scrRun', '#scrPlat', '#scrChoice', '#scrCards', '#scrMic'].forEach((s) => ($(s).hidden = s !== id)); }
   const sendMsg = (m) => { if (conn && conn.open) try { conn.send(m); } catch (e) {} };
   function setConn(ok, t) { const c = $('#conn'); c.textContent = t; c.classList.toggle('ok', !!ok); }
 
@@ -91,6 +91,7 @@
 
   function fail(msg) {
     joined = false; retry = 0; clearTimeout(hintT);
+    micStop();
     if (retryT) { clearTimeout(retryT); retryT = null; }
     if (conn) { const c = conn; conn = null; try { c.close(); } catch (e) {} }
     show('#scrJoin');
@@ -148,6 +149,7 @@
   function render() {
     const s = st;
     exitBtns(true);
+    if (!(s.phase === 'play' && s.ctrl && s.ctrl.mode === 'mic')) micStop();
     document.body.style.setProperty('--c', s.me.color.hex);
     $('#myName').textContent = s.me.name;
     $('#myAv').textContent = s.me.name.slice(0, 1).toUpperCase();
@@ -243,6 +245,11 @@
     if (s.phase === 'play' && s.ctrl && s.ctrl.mode === 'cards') {
       if ($('#scrCards').hidden) { show('#scrCards'); vibrate(30); }
       renderCards(s.ctrl);
+      return;
+    }
+    if (s.phase === 'play' && s.ctrl && s.ctrl.mode === 'mic') {
+      if ($('#scrMic').hidden) { show('#scrMic'); vibrate(30); }
+      renderMic(s.ctrl);
       return;
     }
     if (s.phase === 'play' && s.ctrl && s.ctrl.mode === 'choice') {
@@ -742,6 +749,132 @@
     $('#choiceMsg').textContent = c.label || '';
     $('#choiceSub').textContent = c.sub || '';
   }
+
+  // ---------- Καραόκε: το κινητό γίνεται μικρόφωνο ----------
+  // Το μικρόφωνο «καλεί» την τηλεόραση (PeerJS media call) και στέλνει τη φωνή ζωντανά.
+  const M = { want: false, stream: null, call: null, ac: null, an: null, buf: null, raf: 0, lvlT: 0, muted: false, vol: 6, fx: true, live: false, retryT: null };
+  const micOk = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext !== false);
+
+  async function micStart() {
+    $('#micErr').textContent = '';
+    if (!micOk()) { $('#micErr').textContent = 'Αυτός ο browser δεν δίνει πρόσβαση στο μικρόφωνο. Άνοιξε τη σελίδα σε Chrome ή Safari.'; return; }
+    M.want = true; micUi();
+    try {
+      M.stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, latency: 0 },
+        video: false,
+      });
+    } catch (e) {
+      M.want = false; micUi();
+      const n = e && e.name;
+      $('#micErr').textContent = n === 'NotAllowedError' || n === 'SecurityError'
+        ? 'Δεν δόθηκε άδεια για το μικρόφωνο. Πάτα το εικονίδιο 🔒 δίπλα στη διεύθυνση και επίτρεψε το «Μικρόφωνο».'
+        : n === 'NotFoundError' ? 'Δεν βρέθηκε μικρόφωνο σε αυτή τη συσκευή.' : 'Το μικρόφωνο δεν άνοιξε (' + (n || e) + ').';
+      return;
+    }
+    if (!M.want) return micStop();
+    M.stream.getAudioTracks().forEach((t) => (t.enabled = !M.muted));
+    micMeter();
+    sendMsg({ type: 'mic', a: 'on', v: true });
+    sendMsg({ type: 'mic', a: 'vol', v: M.vol });
+    sendMsg({ type: 'mic', a: 'fx', v: M.fx });
+    sendMsg({ type: 'mic', a: 'mute', v: M.muted });
+    micCall();
+    if (navigator.vibrate) vibrate([30, 30, 60]);
+  }
+
+  function micCall() {
+    clearTimeout(M.retryT); M.retryT = null;
+    if (!M.want || !M.stream) return;
+    if (!peer || !peer.open) { M.retryT = setTimeout(micCall, 1500); return; }
+    if (M.call) { const c = M.call; M.call = null; try { c.close(); } catch (e) {} }
+    let call;
+    try { call = peer.call(TVP.PREFIX + code, M.stream, { metadata: { cid } }); } catch (e) { call = null; }
+    if (!call) { M.retryT = setTimeout(micCall, 2000); return; }
+    M.call = call; M.callT = Date.now();
+    const again = () => { if (M.call === call) { M.call = null; if (M.want) M.retryT = setTimeout(micCall, 1500); } };
+    call.on('close', again);
+    call.on('error', again);
+  }
+
+  function micMeter() {
+    try {
+      if (!M.ac) M.ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (M.ac.state === 'suspended') M.ac.resume();
+      const src = M.ac.createMediaStreamSource(M.stream);
+      M.an = M.ac.createAnalyser(); M.an.fftSize = 512; M.buf = new Float32Array(M.an.fftSize);
+      src.connect(M.an); M.src = src;
+    } catch (e) { M.an = null; }
+    cancelAnimationFrame(M.raf);
+    let sm = 0;
+    const loop = (t) => {
+      if (!M.stream) return;
+      M.raf = requestAnimationFrame(loop);
+      let v = 0;
+      if (M.an && !M.muted) {
+        M.an.getFloatTimeDomainData(M.buf);
+        let s = 0; for (let i = 0; i < M.buf.length; i++) s += M.buf[i] * M.buf[i];
+        v = Math.min(1, Math.sqrt(s / M.buf.length) * 4.5);
+      }
+      sm += (v - sm) * (v > sm ? 0.5 : 0.15);
+      $('#micBtn').style.setProperty('--lv', sm.toFixed(3));
+      if (t - M.lvlT > 120) { M.lvlT = t; sendMsg({ type: 'mic', a: 'lvl', v: +sm.toFixed(2) }); }
+    };
+    M.raf = requestAnimationFrame(loop);
+  }
+
+  function micStop() {
+    const had = M.want || M.stream;
+    M.want = false; M.live = false;
+    clearTimeout(M.retryT); M.retryT = null;
+    cancelAnimationFrame(M.raf);
+    if (M.call) { const c = M.call; M.call = null; try { c.close(); } catch (e) {} }
+    if (M.src) { try { M.src.disconnect(); } catch (e) {} M.src = null; }
+    if (M.stream) { M.stream.getTracks().forEach((t) => t.stop()); M.stream = null; }
+    $('#micBtn').style.setProperty('--lv', 0);
+    if (had && st && st.ctrl && st.ctrl.mode === 'mic') sendMsg({ type: 'mic', a: 'on', v: false });
+    micUi();
+  }
+
+  function micUi() {
+    const on = !!M.stream, b = $('#micBtn');
+    b.classList.toggle('on', on && M.live);
+    b.classList.toggle('wait', M.want && !(on && M.live));
+    b.classList.toggle('muted', on && M.muted);
+    $('#micState').textContent = !M.want ? 'ΑΝΟΙΞΕ' : !on ? 'ΑΔΕΙΑ…' : !M.live ? 'ΣΥΝΔΕΣΗ…' : M.muted ? 'ΣΙΓΑΣΗ' : 'ΖΩΝΤΑΝΑ';
+    $('#micCtl').classList.toggle('off', !on);
+    $('#micMute').classList.toggle('sel', M.muted);
+    $('#micMute').textContent = M.muted ? '🎤 Ήχος' : '🔇 Σίγαση';
+    $('#micFx').classList.toggle('sel', M.fx);
+    $('#micVol').textContent = M.vol;
+  }
+
+  function renderMic(c) {
+    M.live = !!c.live;
+    if (typeof c.vol === 'number' && !M.stream) M.vol = c.vol;
+    if (!M.stream && typeof c.fx === 'boolean') M.fx = c.fx;
+    // η τηλεόραση έχασε τον ήχο ενώ το μικρόφωνο είναι ανοιχτό: ξανακάλεσέ την
+    if (M.stream && M.want && !c.live && !M.retryT && Date.now() - (M.callT || 0) > 7000) M.retryT = setTimeout(() => { M.retryT = null; if (!M.live) micCall(); }, 500);
+    $('#micMsg').textContent = M.stream ? c.label || '' : 'Δοκιμή μικροφώνου';
+    $('#micSub').textContent = M.stream ? c.sub || '' : 'Πάτα το μικρόφωνο και δώσε άδεια. Η φωνή σου θα ακούγεται από την τηλεόραση.';
+    $('#micLat').textContent = c.live && c.lat ? `καθυστέρηση ≈ ${c.lat} ms` : '';
+    micUi();
+  }
+
+  $('#micBtn').addEventListener('click', () => {
+    if (!M.want) return micStart();
+    if (M.stream) { micStop(); vibrate(20); }
+  });
+  $('#micMute').addEventListener('click', () => {
+    M.muted = !M.muted;
+    if (M.stream) M.stream.getAudioTracks().forEach((t) => (t.enabled = !M.muted));
+    sendMsg({ type: 'mic', a: 'mute', v: M.muted }); vibrate(15); micUi();
+  });
+  const micVol = (d) => { M.vol = Math.max(0, Math.min(10, M.vol + d)); sendMsg({ type: 'mic', a: 'vol', v: M.vol }); vibrate(10); micUi(); };
+  $('#micDn').addEventListener('click', () => micVol(-1));
+  $('#micUp').addEventListener('click', () => micVol(1));
+  $('#micFx').addEventListener('click', () => { M.fx = !M.fx; sendMsg({ type: 'mic', a: 'fx', v: M.fx }); vibrate(15); micUi(); });
+  addEventListener('pagehide', () => micStop());
 
   let fxT = null;
   function showFx(t) {

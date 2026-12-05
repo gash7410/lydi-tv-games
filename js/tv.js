@@ -78,6 +78,7 @@
     send: (p, m) => send(p, m),
     update: () => broadcast(),
     onOver: (res) => miniOver(res),
+    audio: () => audio(),
   };
   for (const id of Object.keys(Mini.games)) minis[id] = new Mini.games[id]($('#stage2'), miniHooks);
   const partOf = (p) => parts.find((x) => x.p === p);
@@ -95,6 +96,13 @@
       conn.on('data', (d) => onMsg(conn, d));
       conn.on('close', () => onClose(conn));
       conn.on('error', () => onClose(conn));
+    });
+    // ήχος από κινητό (Καραόκε): το κινητό «καλεί» την τηλεόραση με το μικρόφωνό του
+    peer.on('call', (call) => {
+      const cid = String((call.metadata && call.metadata.cid) || '');
+      const p = S.players.find((x) => x.cid === cid);
+      if (p && mini && mini.onCall && S.phase === 'play') mini.onCall(partOf(p), call);
+      else try { call.close(); } catch (e) {}
     });
     peer.on('disconnected', () => { setNet('Επανασύνδεση…'); setTimeout(() => peer && !peer.destroyed && peer.reconnect(), 1500); });
     peer.on('error', (e) => {
@@ -141,7 +149,7 @@
       case 'leave': try { conn.close(); } catch (e) {} onClose(conn); return;
       case 'pick': if (p && isHost(p) && (S.phase === 'lobby' || S.phase === 'over')) pickGame(d.game); return;
       case 'pong': if (p && typeof d.t === 'number') { const r = performance.now() - d.t; if (r >= 0 && r < 3000) p.rtt = p.rtt == null ? r : p.rtt * 0.7 + r * 0.3; } return;
-      case 'tap': case 'jump': case 'move': case 'joy': case 'dash': case 'ans': case 'toss': case 'card':
+      case 'tap': case 'jump': case 'move': case 'joy': case 'dash': case 'ans': case 'toss': case 'card': case 'mic':
         if (p && mini && S.phase === 'play') mini.input(partOf(p), d, performance.now());
         return;
       case 'aim': if (p && isTurn(p)) game.setAim(d.ax, d.p); return;
@@ -431,6 +439,7 @@
 
   // ---------- επιλογή παιχνιδιού ----------
   const ICONS = {
+    karaoke: '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="8" fill="#2a0b4d"/><path d="M8 0l10 64H2zM56 0l6 64H46z" fill="#ff5ac8" opacity=".35"/><circle cx="32" cy="52" r="3" fill="#ffc93d"/><g stroke="#1c1a2b" stroke-width="3" stroke-linejoin="round"><rect x="23" y="8" width="18" height="28" rx="9" fill="#d9d2ff"/><path d="M27 36h10l-2 20h-6z" fill="#ff5ac8"/></g><g stroke="#1c1a2b" stroke-width="1.5" fill="none" opacity=".6"><path d="M24 16h16M24 21h16M24 26h16"/></g><path d="M47 14q4 6 0 12M51 10q7 10 0 20" fill="none" stroke="#ffc93d" stroke-width="3" stroke-linecap="round"/></svg>',
     cups: '<svg viewBox="0 0 64 64"><path d="M14 18h36l-6 38H20z" fill="#f0544f" stroke="#1c1a2b" stroke-width="3" stroke-linejoin="round"/><ellipse cx="32" cy="18" rx="18" ry="5" fill="#fff" stroke="#1c1a2b" stroke-width="3"/><circle cx="46" cy="9" r="6" fill="#fff" stroke="#1c1a2b" stroke-width="3"/></svg>',
     star: '<svg viewBox="0 0 64 64"><path d="M32 5l7.6 16.6 18 2-13.4 12.3 3.7 17.8L32 44.6 16.1 53.7l3.7-17.8L6.4 23.6l18-2z" fill="#ffc93d" stroke="#1c1a2b" stroke-width="3" stroke-linejoin="round"/><ellipse cx="27" cy="32" rx="2" ry="3" fill="#1c1a2b"/><ellipse cx="37" cy="32" rx="2" ry="3" fill="#1c1a2b"/></svg>',
     balloon: '<svg viewBox="0 0 64 64"><path d="M32 46c-2 6 4 8 1 15" fill="none" stroke="#1c1a2b" stroke-width="2.5"/><ellipse cx="32" cy="25" rx="16" ry="20" fill="#3da9ff" stroke="#1c1a2b" stroke-width="3"/><path d="M29 45h6l-3 4z" fill="#2a7fc4" stroke="#1c1a2b" stroke-width="2.5" stroke-linejoin="round"/><ellipse cx="25" cy="17" rx="3" ry="6" fill="#fff" opacity=".6" transform="rotate(25 25 17)"/></svg>',
