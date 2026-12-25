@@ -10,8 +10,8 @@
   const RAD = [0, 0.38, 0.64, 1.0, 1.42, 1.95]; // ακτίνα ανά μέγεθος (5 = γιγάντια)
   const HOP = [0, 2.9, 4.1, 5.3, 6.4, 6.3];     // ύψος αναπήδησης (κέντρο) ανά μέγεθος
   const PTS = [0, 5, 3, 2, 1, 1];               // πόντοι ανά μέγεθος (5 = κάθε χτύπημα στη γιγάντια)
-  const HUES = [null, '#ffd23e', '#27cf86', '#ff8f2b', '#ff4775', '#8d5bff'];
-  const VX = 2.3, SHOT_V = 17, SPEED = 7.6, PW = 0.7, PH = 1.25, GUN = 0.3;
+  const HUES = [null, '#ffc93a', '#2fd48c', '#ff9040', '#ff5a8c', '#9a6bff'];
+  const VX = 2.3, SHOT_V = 17, SPEED = 7.6, PW = 0.64, PH = 1.5, GUN = 0.26;
   const STUN = 2.4, SAFE = 1.5, HIT_LOSS = 3, MASH = 0.17;
   const HOLD = 2.2, WEAPON_T = 16, FREEZE = 4, BOSS_END = 10;
   // sizes: φούσκες στην αρχή · plats: [x, y (κάτω πλευρά), πλάτος] · v: ταχύτητα φουσκών
@@ -40,6 +40,11 @@
     if (!PIC[id]) { PIC[id] = new Image(); PIC[id].src = `img/bubbles/${id}.webp`; }
     return PIC[id];
   };
+  const seen = (img) => img.complete && img.naturalWidth > 0;
+  // φωτορεαλιστικοί χαρακτήρες (art/gen/bub): ένας για κάθε χρώμα παίκτη, καρέ: 0 στέκεται, 1 ζαλισμένος, 2 πανηγυρίζει, 3.. τρέξιμο
+  const ART = window.BUB_ART, HEROES = ['red', 'blue', 'purple', 'yellow'], FISH_T = 1.7;
+  const PICS = ['film-1', 'film-2', 'film-3', 'film-4', 'film-5', 'gloss', 'ice', 'puffer', 'puffer-mad', 'gift', ...HEROES.map((h) => 'hero-' + h)];
+  const heroOf = (p) => HEROES[Math.max(0, TVP.COLORS.findIndex((c) => c.hex === p.color.hex))];
   const R = (b) => (b.s === BOSS ? RAD[BOSS] - 0.5 * (1 - b.hp / b.max) : RAD[b.s]);
   const mulOf = (n) => (n >= 6 ? 3 : n >= 3 ? 2 : 1);
 
@@ -47,8 +52,8 @@
     constructor(c, h) { super(c, h); this.WIN = 0; }
 
     setup() {
-      Object.keys(THEMES).forEach(pic);
-      this.parts.forEach((p, i) => Object.assign(p, { pops: 0, hits: 0, best: 0, streak: 0, x: 0, face: 1, jx: 0, jy: 0, tx: null, strip: false, look: i % 4 }));
+      [...Object.keys(THEMES), ...PICS].forEach(pic);
+      this.parts.forEach((p, i) => Object.assign(p, { pops: 0, hits: 0, best: 0, streak: 0, x: 0, face: 1, jx: 0, jy: 0, tx: null, strip: false, hero: heroOf(p), look: i % 4 }));
       this.level = 0;
       this.nextLevel();
     }
@@ -58,7 +63,7 @@
       const n = this.parts.length, L = (this.L = LEVELS[this.level - 1]);
       this.plats = L.plats.map(([x, y, w]) => ({ x, y, w, h: PLAT_H }));
       this.bubbles = []; this.drops = []; this.rings = []; this.floats = []; this.gifts = [];
-      this.levelT = 0; this.freezeT = 0; this.shake = 0; this.popN = 0; this.lastTick = 99;
+      this.levelT = 0; this.freezeT = 0; this.shake = 0; this.fish = null; this.popN = 0; this.lastTick = 99;
       const sizes = [...L.sizes];
       if (n >= 3 && this.level < LEVELS.length) sizes.push(3);
       if (n >= 4 && this.level === 1) sizes.push(2);
@@ -78,7 +83,7 @@
       this.changed();
     }
 
-    bubble(x, y, s, dir, vy) { return { x, y, s, vx: dir * VX * this.L.v * (s === BOSS ? 0.85 : 1), vy, born: this.time, sq: 0, hurt: 0 }; }
+    bubble(x, y, s, dir, vy) { return { x, y, s, vx: dir * VX * this.L.v * (s === BOSS ? 0.85 : 1), vy, born: this.time, sq: 0, hurt: 0, a: U.rand(0, 6.28), spin: dir * U.rand(0.35, 0.6) }; }
 
     // ---------- χειρισμός ----------
     input(part, msg) {
@@ -141,12 +146,12 @@
     }
 
     // ---------- κανόνες ----------
-    splash(b, n) {
+    splash(b, n) { // η μεμβράνη τινάζεται σε λεπτά σταγονίδια
       const r = R(b), c = HUES[b.s];
-      this.rings.push({ x: b.x, y: b.y, r, c, t: 0 });
-      for (let i = 0; i < n && this.drops.length < 170; i++) {
-        const a = U.rand(0, 6.28), v = U.rand(2, 6.5);
-        this.drops.push({ x: b.x + Math.cos(a) * r * 0.8, y: b.y + Math.sin(a) * r * 0.8, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 1.5, r: U.rand(0.04, 0.11), c, t: 0, life: U.rand(0.45, 0.85) });
+      this.rings.push({ x: b.x, y: b.y, r, c, s: b.s, a: b.a || 0, t: 0 });
+      for (let i = 0; i < n * 1.5 && this.drops.length < 170; i++) {
+        const a = U.rand(0, 6.28), v = U.rand(1.2, 5.5), k = U.rand(0.8, 1.02);
+        this.drops.push({ x: b.x + Math.cos(a) * r * k, y: b.y + Math.sin(a) * r * k, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 0.8, r: U.rand(0.012, 0.045), c: Math.random() < 0.55 ? '#ffffff' : c, t: 0, life: U.rand(0.35, 0.8) });
       }
     }
 
@@ -158,7 +163,7 @@
       if (m > mulOf(p.streak - 1)) { this.sfx('star'); this.floats.push({ x: p.x, y: PH + 1, t: -0.1, text: `Σερί ×${m}!`, c: '#ffe27a', big: 1 }); }
       return got;
     }
-    lose(p) { if (p.streak >= 3) this.floats.push({ x: p.x, y: PH + 1.75, t: 0, text: 'Τέλος το σερί', c: '#fff', small: 1 }); if (p.streak) { p.streak = 0; this.changed(); } }
+    lose(p) { if (p.streak >= 3) this.floats.push({ x: p.x, y: PH + 1.7, t: 0, text: 'Τέλος το σερί', c: '#fff', small: 1 }); if (p.streak) { p.streak = 0; this.changed(); } }
 
     pop(b, p) {
       if (b.s === BOSS) return this.hitBoss(b, p);
@@ -185,6 +190,7 @@
         p.pops++;
         this.bubbles.splice(this.bubbles.indexOf(b), 1);
         for (let i = 0; i < 4; i++) this.bubbles.push(this.bubble(b.x + (i - 1.5) * 0.7, Math.max(1, b.y), i % 3 ? 2 : 1, i < 2 ? -1 : 1, 4 + i * 0.5));
+        this.fish = { x: b.x, y: b.y, t: 0, d: Math.sign(b.vx) || 1 };
         this.sfx('boom'); this.banner(`${p.name} έσκασε τη γιγάντια!`, p.color.hex);
       } else {
         this.sfx('bub3');
@@ -236,6 +242,8 @@
       for (const q of this.drops) { q.t += dt; q.vy -= 14 * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
       this.drops = this.drops.filter((q) => q.t < q.life && q.y > 0);
       this.shake = Math.max(0, this.shake - dt * 0.6);
+      if (this.fish && (this.fish.t += dt) > FISH_T) this.fish = null;
+      if (!(this.freezeT > 0)) for (const b of this.bubbles) b.a += b.spin * dt;
       for (const p of this.parts) { p.kick = Math.max(0, p.kick - dt * 6); if (this.phase !== 'go' && this.phase !== 'count') p.walk = 0; else this.walk(p, dt); }
       if (this.phase !== 'go') return;
       this.levelT += dt;
@@ -313,7 +321,7 @@
     }
 
     endLevel(cleared) {
-      this.phase = 'clear';
+      this.phase = 'clear'; this.won = cleared;
       this.parts.forEach((p) => { p.shots = []; p.jx = 0; p.tx = null; p.stunT = 0; p.status = ''; });
       this.gifts = []; this.freezeT = 0;
       if (cleared) { this.sfx('finish'); this.banner(`Επίπεδο ${this.level} καθαρό!`, '#ffc93d'); }
@@ -351,7 +359,7 @@
     }
 
     // ---------- σχεδίαση ----------
-    resize() { super.resize(); this.scene = null; this.sprites = null; }
+    resize() { super.resize(); this.scene = null; }
 
     view() {
       const W = this.W, H = this.H, bot = H * 0.85;
@@ -377,7 +385,7 @@
     }
 
     paintScene(x, v, img) {
-      const W = this.W, H = this.H, s = v.s, T = THEMES[this.L.place], lw = this.lw;
+      const W = this.W, H = this.H, s = v.s, T = THEMES[this.L.place], lw = this.lw * 0.6, edge = U.shade(T.beam2, -0.45);
       if (img) {
         const k = Math.max(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
         x.drawImage(img, (W - w) / 2, H - h, w, h);
@@ -389,7 +397,7 @@
       const beam = (X, Y, w, h, vert) => {
         const g = vert ? x.createLinearGradient(X, 0, X + w, 0) : x.createLinearGradient(0, Y, 0, Y + h);
         g.addColorStop(0, T.beam); g.addColorStop(1, T.beam2);
-        x.fillStyle = g; x.strokeStyle = U.INK; x.lineWidth = lw; x.beginPath(); x.rect(X, Y, w, h); x.fill(); x.stroke();
+        x.fillStyle = g; x.strokeStyle = edge; x.lineWidth = lw; x.beginPath(); x.rect(X, Y, w, h); x.fill(); x.stroke();
       };
       beam(v.x0 - bw, top, bw, v.h, true); beam(v.x0 + v.w, top, bw, v.h, true);
       beam(v.x0 - bw * 1.5, top - bw, v.w + bw * 3, bw);
@@ -405,7 +413,7 @@
         const Y = y + lip + r * row; x.beginPath(); x.moveTo(0, Y + row); x.lineTo(W, Y + row); x.stroke();
         for (let X = (r % 2) * step * 0.5; X < W; X += step) { x.beginPath(); x.moveTo(X, Y); x.lineTo(X, Y + row); x.stroke(); }
       }
-      x.fillStyle = T.top; x.fillRect(-lw, y, W + lw * 2, lip); x.strokeStyle = U.INK; x.lineWidth = lw; x.strokeRect(-lw, y, W + lw * 2, lip);
+      x.fillStyle = T.top; x.fillRect(-lw, y, W + lw * 2, lip); x.strokeStyle = edge; x.lineWidth = lw; x.strokeRect(-lw, y, W + lw * 2, lip);
       x.fillStyle = 'rgba(28,26,43,.16)'; x.fillRect(0, y + lip + lw / 2, W, s * 0.12);
 
       for (const q of this.plats) {
@@ -415,33 +423,22 @@
         U.rr(x, a.x, a.y, w, h, s * 0.1); x.fillStyle = g; x.fill();
         x.fillStyle = T.trim; x.fillRect(a.x + lw, a.y + h * 0.62, w - lw * 2, h * 0.14);
         x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(a.x + s * 0.12, a.y + h * 0.16, w - s * 0.24, h * 0.12);
-        U.rr(x, a.x, a.y, w, h, s * 0.1); x.strokeStyle = U.INK; x.lineWidth = lw * 1.2; x.stroke();
+        U.rr(x, a.x, a.y, w, h, s * 0.1); x.strokeStyle = edge; x.lineWidth = lw * 1.2; x.stroke();
       }
     }
 
-    // φούσκα: μία εικόνα ανά μέγεθος, μετά μόνο αντιγραφή και ζούλιγμα
-    sprite(s, px) {
-      this.sprites = this.sprites || {};
-      const key = s + ':' + Math.round(px);
-      return this.sprites[key] || (this.sprites[key] = this.layer(px * 2.2, px * 2.2, (x) => {
-        const h = HUES[s], r = px, lw = Math.min(this.lw * 1.1, r * 0.14); x.translate(px * 1.1, px * 1.1);
-        const body = x.createRadialGradient(-r * 0.2, -r * 0.25, r * 0.1, 0, 0, r);
-        body.addColorStop(0, U.rgba(h, 0.34)); body.addColorStop(0.55, U.rgba(h, 0.5)); body.addColorStop(0.86, U.rgba(h, 0.88)); body.addColorStop(1, h);
-        x.beginPath(); x.arc(0, 0, r - lw / 2, 0, 7); x.fillStyle = body; x.fill();
-        x.save(); x.clip();
-        // ιριδισμός σαν σαπουνόφουσκα: δύο λεπτά τόξα σε άλλες αποχρώσεις
-        x.lineCap = 'round'; x.lineWidth = r * 0.13;
-        x.strokeStyle = 'rgba(120,240,255,.6)'; x.beginPath(); x.arc(0, 0, r * 0.8, 0.25, 1.35); x.stroke();
-        x.strokeStyle = 'rgba(255,170,240,.55)'; x.beginPath(); x.arc(0, 0, r * 0.8, 1.55, 2.5); x.stroke();
-        const low = x.createRadialGradient(r * 0.25, r * 0.55, 0, r * 0.25, r * 0.55, r * 0.7);
-        low.addColorStop(0, 'rgba(255,255,255,.42)'); low.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = low; x.fillRect(-r, -r, r * 2, r * 2);
-        x.restore();
-        x.strokeStyle = U.INK; x.lineWidth = lw; x.beginPath(); x.arc(0, 0, r - lw / 2, 0, 7); x.stroke();
-        x.strokeStyle = 'rgba(255,255,255,.65)'; x.lineWidth = lw * 0.6; x.beginPath(); x.arc(0, 0, r - lw * 1.4, 3.4, 5.6); x.stroke();
-        x.fillStyle = 'rgba(255,255,255,.95)'; x.save(); x.translate(-r * 0.4, -r * 0.44); x.rotate(-0.75);
-        x.beginPath(); x.ellipse(0, 0, r * 0.26, r * 0.14, 0, 0, 7); x.fill(); x.restore();
-        x.beginPath(); x.arc(-r * 0.66, -r * 0.12, r * 0.07, 0, 7); x.fill();
-      }));
+    // σχεδιάζει μια στρωματική εικόνα κεντραρισμένη στο (0, 0)
+    stamp(id, r, a) {
+      const x = this.ctx, img = pic(id);
+      if (!seen(img)) return false;
+      if (a) { x.save(); x.rotate(a); x.drawImage(img, -r, -r, r * 2, r * 2); x.restore(); } else x.drawImage(img, -r, -r, r * 2, r * 2);
+      return true;
+    }
+
+    // σαπουνόφουσκα: η μεμβράνη με τον ιριδισμό γυρίζει αργά, οι αντανακλάσεις μένουν στη θέση τους
+    soap(s, r, a) {
+      if (!this.stamp('film-' + s, r, a)) { const x = this.ctx; x.fillStyle = U.rgba(HUES[s], 0.45); x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); }
+      this.stamp('gloss', r);
     }
 
     draw() {
@@ -457,15 +454,19 @@
       for (const g of this.gifts) this.drawGift(v, g);
       for (const b of this.bubbles) this.drawBubble(v, b);
       for (const q of this.rings) {
-        const c = this.P(v, q.x, q.y), t = q.t / 0.35;
-        x.strokeStyle = U.rgba(q.c, 1 - t); x.lineWidth = v.s * 0.16 * (1 - t) + 1;
-        x.beginPath(); x.arc(c.x, c.y, q.r * v.s * (1 + t * 0.45), 0, 7); x.stroke();
+        const c = this.P(v, q.x, q.y), t = q.t / 0.35, k = 1 - q.t / 0.13;
+        if (k > 0) { x.save(); x.translate(c.x, c.y); x.globalAlpha = k; this.stamp('film-' + q.s, q.r * v.s * (1.16 - k * 0.16), q.a); x.restore(); }
+        x.strokeStyle = `rgba(255,255,255,${0.55 * (1 - t)})`; x.lineWidth = v.s * 0.035 * (1 - t) + 0.5;
+        x.beginPath(); x.arc(c.x, c.y, q.r * v.s * (1 + t * 0.5), 0, 7); x.stroke();
       }
-      for (const q of this.drops) {
-        const c = this.P(v, q.x, q.y), r = q.r * v.s * (1 - (q.t / q.life) * 0.6);
-        x.fillStyle = q.c; x.beginPath(); x.arc(c.x, c.y, r, 0, 7); x.fill();
-        x.fillStyle = 'rgba(255,255,255,.8)'; x.beginPath(); x.arc(c.x - r * 0.3, c.y - r * 0.3, r * 0.35, 0, 7); x.fill();
+      x.lineCap = 'round';
+      for (const q of this.drops) { // σταγονίδια με ουρά προς τα εκεί που έρχονται
+        const c = this.P(v, q.x, q.y), k = 1 - q.t / q.life;
+        x.globalAlpha = Math.min(1, k * 1.6) * 0.9; x.strokeStyle = q.c; x.lineWidth = Math.max(1, q.r * 2 * v.s);
+        x.beginPath(); x.moveTo(c.x, c.y); x.lineTo(c.x - q.vx * v.s * 0.022, c.y + q.vy * v.s * 0.022); x.stroke();
       }
+      x.globalAlpha = 1;
+      if (this.fish) this.drawFish(v);
       for (const f of this.floats) {
         if (f.t < 0) continue;
         const c = this.P(v, U.clamp(f.x, 1.2, AW - 1.2), Math.min(AH - 0.4, f.y + f.t * 1.2)), z = vh * (f.big ? 4.2 : f.small ? 2.6 : 4) * Math.min(1, U.easeOutBack(f.t * 6));
@@ -490,71 +491,77 @@
     }
 
     drawBubble(v, b) {
-      const x = this.ctx, s = v.s, r = R(b) * s, c = this.P(v, b.x, b.y), age = this.time - b.born;
+      const x = this.ctx, s = v.s, r = R(b) * s, c = this.P(v, b.x, b.y), age = this.time - b.born, ice = this.freezeT > 0;
       const sh = this.P(v, b.x, 0), k = Math.max(0.25, 1 - b.y / AH);
-      x.fillStyle = `rgba(28,20,50,${0.34 * k})`; x.beginPath(); x.ellipse(sh.x, sh.y + s * 0.12, r * k, s * 0.1, 0, 0, 7); x.fill();
-      const pop = age < 0.18 ? 0.6 + (age / 0.18) * 0.4 : 1, wob = this.freezeT ? 0 : Math.sin(this.time * 5 + b.born * 9) * 0.018, q = b.sq * b.sq * 0.16 + wob;
-      const w = r * 2.2 * pop, img = this.sprite(b.s, RAD[b.s] * s);
-      x.save(); x.translate(c.x, c.y + r * q); x.scale(1 + q, 1 - q);
-      x.drawImage(img, -w / 2, -w / 2, w, w);
-      if (b.s === BOSS) this.drawFace(b, r);
-      if (b.hurt > 0) { x.fillStyle = `rgba(255,255,255,${b.hurt * 0.6})`; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); }
-      if (this.freezeT > 0) {
-        x.fillStyle = 'rgba(200,244,255,.5)'; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill();
-        x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = Math.max(1.5, r * 0.06); x.lineCap = 'round';
-        for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3 + 0.3; x.beginPath(); x.moveTo(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5); x.lineTo(-Math.cos(a) * r * 0.5, -Math.sin(a) * r * 0.5); x.stroke(); }
-      }
+      x.fillStyle = U.rgba(HUES[b.s], 0.3 * k); x.beginPath(); x.ellipse(sh.x, sh.y + s * 0.12, r * (0.5 + k * 0.5), s * 0.1, 0, 0, 7); x.fill(); // χρωματιστό φως στο έδαφος
+      const pop = age < 0.18 ? 0.6 + (age / 0.18) * 0.4 : 1, big = 0.012 + b.s * 0.004;
+      const wob = ice ? 0 : Math.sin(this.time * 5 + b.born * 9) * big, q = b.sq * b.sq * 0.14 + wob;
+      x.save(); x.translate(c.x, c.y + r * Math.max(0, q)); x.scale((1 + q) * pop, (1 - q) * pop);
+      if (b.s === BOSS) this.drawPuffer(b, r);
+      this.soap(b.s, r, b.a);
+      if (b.hurt > 0) { x.fillStyle = `rgba(255,255,255,${b.hurt * 0.45})`; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); }
+      if (ice) { x.globalAlpha = Math.min(1, this.freezeT * 2.5); this.stamp('ice', r, b.born % 6); x.globalAlpha = 1; }
       x.restore();
       if (b.s === BOSS) { // πόσο αντέχει ακόμα
-        const W = s * 3, X = c.x - W / 2, Y = Math.max(v.y0 - v.h + s * 0.2, c.y - r - s * 0.5), h = s * 0.24;
-        U.rr(x, X, Y, W, h, h / 2); x.fillStyle = 'rgba(16,8,36,.8)'; x.fill();
+        const W = s * 3, X = c.x - W / 2, Y = Math.max(v.y0 - v.h + s * 0.2, c.y - r - s * 0.5), h = s * 0.2;
+        U.rr(x, X, Y, W, h, h / 2); x.fillStyle = 'rgba(16,8,36,.75)'; x.fill();
         U.rr(x, X, Y, Math.max(h, (W * b.hp) / b.max), h, h / 2); x.fillStyle = '#ff4775'; x.fill();
-        U.rr(x, X, Y, W, h, h / 2); x.strokeStyle = U.INK; x.lineWidth = this.lw; x.stroke();
       }
     }
 
-    drawFace(b, r) { // η γιγάντια έχει πρόσωπο που θυμώνει όσο χάνει
-      const x = this.ctx, mad = 1 - b.hp / b.max, lx = Math.sign(b.vx) * r * 0.05;
-      x.lineCap = 'round'; x.strokeStyle = U.INK;
-      for (const sd of [-1, 1]) {
-        x.fillStyle = '#fff'; x.lineWidth = this.lw; x.beginPath(); x.ellipse(sd * r * 0.3, -r * 0.05, r * 0.17, r * (b.hurt > 0.3 ? 0.05 : 0.21), 0, 0, 7); x.fill(); x.stroke();
-        if (b.hurt <= 0.3) { x.fillStyle = U.INK; x.beginPath(); x.arc(sd * r * 0.3 + lx, r * 0.01, r * 0.085, 0, 7); x.fill(); }
-        x.lineWidth = r * 0.075; x.beginPath(); x.moveTo(sd * r * 0.13, -r * (0.3 - mad * 0.1)); x.lineTo(sd * r * 0.5, -r * (0.38 + mad * 0.06)); x.stroke();
-      }
-      x.fillStyle = '#5a1239'; x.lineWidth = this.lw; x.beginPath(); x.ellipse(lx, r * 0.42, r * 0.24, r * (0.1 + b.hurt * 0.14 + mad * 0.05), 0, 0, 7); x.fill(); x.stroke();
+    drawPuffer(b, r) { // μέσα στη γιγάντια κολυμπά ένα φουσκόψαρο που θυμώνει όσο χάνει
+      const x = this.ctx, mad = 1 - b.hp / b.max, ice = this.freezeT > 0, z = r * (0.62 + mad * 0.12) * (1 + b.hurt * 0.12);
+      const want = Math.sign(b.vx) || 1; b.turn = b.turn == null ? want : b.turn + U.clamp(want - b.turn, -0.12, 0.12);
+      x.save();
+      if (!ice) { x.translate(Math.sin(this.time * 1.7) * r * 0.05, Math.sin(this.time * 2.3) * r * 0.05); x.rotate(Math.sin(this.time * 1.9) * 0.07 + (b.hurt > 0 ? Math.sin(this.time * 60) * 0.06 : 0)); }
+      x.scale(Math.abs(b.turn) < 0.12 ? 0.12 : b.turn, 1);
+      if (mad > 0.45 || b.hurt > 0.2) this.stamp('puffer-mad', z) || this.stamp('puffer', z); else this.stamp('puffer', z);
+      x.restore();
     }
 
-    drawShot(v, p, q) {
-      const x = this.ctx, s = v.s, a = this.P(v, q.x, 0.55), t = this.P(v, q.x, q.tip), steel = q.kind === 'chain', c = p.color.hex;
-      const blink = steel && q.held > HOLD - 0.6 && Math.sin(this.time * 34) > 0;
+    drawFish(v) { // ελευθερώθηκε: ξεφουσκώνει και φεύγει σαν μπαλόνι
+      const x = this.ctx, f = this.fish, t = f.t / FISH_T, c = this.P(v, U.clamp(f.x + f.d * (t * 5 + Math.sin(f.t * 9) * 0.7), 0.6, AW - 0.6), f.y + t * t * 7 + Math.sin(f.t * 13) * 0.5);
+      x.save(); x.beginPath(); x.rect(v.x0, v.y0 - v.h, v.w, v.h); x.clip();
+      x.translate(c.x, c.y); x.rotate(f.d * f.t * 7); this.stamp('puffer', RAD[BOSS] * v.s * 0.72 * (1 - t * 0.75)); x.restore();
+    }
+
+    drawShot(v, p, q) { // καμάκι με σκοινί ή ατσάλινη αλυσίδα
+      const x = this.ctx, s = v.s, dx = Math.abs(this.gunX(p) - q.x), M = ART.heroes[p.hero], muz = (M.tip[0][1] - M.al) / ART.k - 0.05;
+      const a = this.P(v, q.x, Math.min(q.tip, U.clamp(muz - Math.max(0, dx - 0.15) * 4, 0, muz))), t = this.P(v, q.x, q.tip), steel = q.kind === 'chain'; // το σκοινί πέφτει ως κάτω όταν ο παίκτης φύγει
+      const blink = steel && q.held > HOLD - 0.6 && Math.sin(this.time * 34) > 0, y1 = t.y + s * 0.4;
       x.lineCap = x.lineJoin = 'round';
-      if (steel) { // αλυσίδα από κρίκους
-        const n = Math.max(1, Math.floor((a.y - t.y) / (s * 0.2)));
-        for (const [col, w] of [[U.INK, s * 0.13], [blink ? '#ff6b78' : '#e8eefc', s * 0.06]]) {
-          x.strokeStyle = col; x.lineWidth = w; x.beginPath();
-          for (let i = 0; i < n; i++) { const Y = a.y - i * s * 0.2, rx = i % 2 ? s * 0.025 : s * 0.075; x.moveTo(q.x * s + v.x0 + rx, Y - s * 0.1); x.ellipse(a.x, Y - s * 0.1, rx, s * 0.1, 0, 0, 6.3); }
-          x.stroke();
+      if (a.y > y1) {
+        if (steel) {
+          const n = Math.ceil((a.y - y1) / (s * 0.15));
+          for (const [col, w] of [['#2b3040', s * 0.075], [blink ? '#ff6b78' : '#aeb9cc', s * 0.045], ['#f4f8ff', s * 0.014]]) {
+            x.strokeStyle = col; x.lineWidth = w; x.beginPath();
+            for (let i = 0; i < n; i++) { const Y = y1 + (i + 0.5) * s * 0.15, rx = i % 2 ? s * 0.012 : s * 0.055; x.moveTo(a.x + rx, Y); x.ellipse(a.x, Y, rx, s * 0.085, 0, 0, 6.3); }
+            x.stroke();
+          }
+        } else {
+          const live = q.tip < q.top ? 0.05 : 0.02, wave = () => { x.beginPath(); x.moveTo(a.x, a.y); for (let Y = a.y; Y > y1; Y -= s * 0.14) x.lineTo(a.x + Math.sin(Y / (s * 0.24) + this.time * 26) * s * live, Y); x.lineTo(t.x, y1); x.stroke(); };
+          x.strokeStyle = '#5d4122'; x.lineWidth = s * 0.075; wave(); x.strokeStyle = '#d9b67c'; x.lineWidth = s * 0.05; wave();
+          x.setLineDash([s * 0.02, s * 0.075]); x.lineCap = 'butt'; x.strokeStyle = 'rgba(93,65,34,.75)'; wave(); x.setLineDash([]); // στρίψιμο σκοινιού
         }
-      } else { // σκοινί που κυματίζει
-        const wave = () => { x.beginPath(); x.moveTo(a.x, a.y); for (let Y = a.y; Y > t.y; Y -= s * 0.16) x.lineTo(a.x + Math.sin(Y / (s * 0.19) + this.time * 26) * s * 0.055, Y); x.lineTo(t.x, t.y + s * 0.1); x.stroke(); };
-        x.strokeStyle = U.INK; x.lineWidth = s * 0.15; wave(); x.strokeStyle = '#fff4d6'; x.lineWidth = s * 0.075; wave();
       }
-      x.fillStyle = steel ? '#cfd9ee' : c; x.strokeStyle = U.INK; x.lineWidth = this.lw;
-      x.beginPath(); x.moveTo(t.x, t.y); x.lineTo(t.x - s * 0.2, t.y + s * 0.42); x.lineTo(t.x, t.y + s * 0.3); x.lineTo(t.x + s * 0.2, t.y + s * 0.42); x.closePath(); x.fill(); x.stroke();
+      // ατσάλινη αιχμή με ταινία στο χρώμα του παίκτη
+      const w = s * 0.15, h = s * 0.4, g = x.createLinearGradient(t.x - w, 0, t.x + w, 0);
+      g.addColorStop(0, '#6f7a8d'); g.addColorStop(0.42, '#f3f6fb'); g.addColorStop(0.52, '#c3cbd8'); g.addColorStop(1, '#4b5365');
+      x.fillStyle = g; x.fillRect(t.x - s * 0.028, t.y + h * 0.5, s * 0.056, h * 0.7);
+      x.beginPath(); x.moveTo(t.x, t.y); x.quadraticCurveTo(t.x + w * 0.5, t.y + h * 0.45, t.x + w, t.y + h * 0.92); x.lineTo(t.x + s * 0.028, t.y + h * 0.62); x.lineTo(t.x - s * 0.028, t.y + h * 0.62); x.lineTo(t.x - w, t.y + h * 0.92); x.quadraticCurveTo(t.x - w * 0.5, t.y + h * 0.45, t.x, t.y); x.fill();
+      x.fillStyle = p.color.hex; x.fillRect(t.x - s * 0.04, t.y + h * 0.95, s * 0.08, s * 0.11);
     }
 
-    drawGift(v, g) {
+    drawGift(v, g) { // ξύλινο κιβώτιο με αλεξίπτωτο· στο έδαφος μένει μόνο το κιβώτιο
       if (g.land > 4.2 && Math.sin(this.time * 22) > 0.2) return;
-      const x = this.ctx, s = v.s, fall = g.y > 0.46, c = this.P(v, g.x + (fall ? Math.sin(g.t * 3) * 0.12 : 0), g.y), k = GIFTS[g.kind], r = s * 0.42;
-      x.save(); x.translate(c.x, c.y - (fall ? 0 : Math.abs(Math.sin(g.land * 4)) * s * 0.08)); x.lineWidth = this.lw; x.strokeStyle = U.INK; x.lineJoin = 'round';
-      if (fall) { // αλεξίπτωτο
-        x.beginPath(); x.moveTo(-r * 0.7, -r * 0.6); x.lineTo(-r * 1.1, -r * 1.7); x.moveTo(r * 0.7, -r * 0.6); x.lineTo(r * 1.1, -r * 1.7); x.stroke();
-        x.beginPath(); x.arc(0, -r * 1.7, r * 1.15, Math.PI, 0); x.closePath(); x.fillStyle = '#fff'; x.fill();
-        x.save(); x.clip(); x.fillStyle = k.c; x.fillRect(-r * 0.4, -r * 3, r * 0.8, r * 2); x.restore(); x.stroke();
-      }
-      U.rr(x, -r, -r, r * 2, r * 2, r * 0.4); x.fillStyle = '#fff'; x.fill(); x.stroke();
-      U.rr(x, -r * 0.8, -r * 0.8, r * 1.6, r * 1.6, r * 0.3); x.fillStyle = k.c; x.fill();
-      BubbleGame.icon(x, g.kind, r * 0.62, this.lw * 0.8);
+      const x = this.ctx, s = v.s, fall = g.y > 0.46, c = this.P(v, g.x + (fall ? Math.sin(g.t * 3) * 0.12 : 0), g.y), k = GIFTS[g.kind], r = s * 0.42, img = pic('gift'), G = ART.gift;
+      x.save(); x.translate(c.x, c.y);
+      if (!fall) { x.fillStyle = 'rgba(28,20,50,.35)'; x.beginPath(); x.ellipse(0, r * 1.08, r * 1.15, r * 0.2, 0, 0, 7); x.fill(); x.translate(0, -Math.abs(Math.sin(g.land * 4)) * s * 0.05); } else x.rotate(Math.sin(g.t * 3) * 0.06);
+      if (seen(img)) { const z = (r * 2) / G.box, y = fall ? 0 : G.top; x.drawImage(img, 0, y, G.w, G.h - y, -G.cx * z, (y - G.cy) * z, G.w * z, (G.h - y) * z); }
+      else { x.fillStyle = '#a9713d'; x.fillRect(-r, -r, r * 2, r * 2); }
+      const d = x.createRadialGradient(-r * 0.2, -r * 0.25, r * 0.05, 0, 0, r * 0.72); d.addColorStop(0, U.shade(k.c, 0.35)); d.addColorStop(1, U.shade(k.c, -0.12));
+      x.fillStyle = d; x.beginPath(); x.arc(0, 0, r * 0.7, 0, 7); x.fill(); x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = r * 0.07; x.stroke();
+      BubbleGame.icon(x, g.kind, r * 0.44, this.lw * 0.6);
       x.restore();
     }
 
@@ -571,71 +578,54 @@
       const x = this.ctx, s = v.s, c = p.color.hex, stun = p.stunT > 0, g = this.P(v, p.x, 0);
       // σημάδι εκεί που πάει
       if (p.tx != null && Math.abs(p.tx - p.x) > 0.35 && !stun) {
-        const t = this.P(v, p.tx, 0); x.fillStyle = c; x.strokeStyle = U.INK; x.lineWidth = this.lw;
+        const t = this.P(v, p.tx, 0); x.fillStyle = c; x.strokeStyle = 'rgba(20,12,36,.7)'; x.lineWidth = this.lw * 0.6;
         x.beginPath(); x.moveTo(t.x, t.y - s * 0.05); x.lineTo(t.x - s * 0.17, t.y - s * 0.36); x.lineTo(t.x + s * 0.17, t.y - s * 0.36); x.closePath(); x.fill(); x.stroke();
       }
-      x.fillStyle = 'rgba(28,20,50,.32)'; x.beginPath(); x.ellipse(g.x, g.y + s * 0.08, s * 0.42, s * 0.1, 0, 0, 7); x.fill();
-      if (p.safeT > 0 && !stun && Math.sin(this.time * 30) > 0.3) return; // αναβοσβήνει όσο προστατεύεται
+      if (this.L.place === 'fair') { // νύχτα: απαλό φως πίσω του, να μη χάνονται τα σκούρα ρούχα
+        const Y = g.y - s * 1.05, R0 = s * 1.7, q = x.createRadialGradient(g.x, Y, 0, g.x, Y, R0);
+        q.addColorStop(0, 'rgba(255,226,178,.5)'); q.addColorStop(0.5, 'rgba(255,206,150,.24)'); q.addColorStop(1, 'rgba(255,190,130,0)');
+        x.fillStyle = q; x.fillRect(g.x - R0, Y - R0, R0 * 2, g.y - Y + R0);
+      }
+      // σκιά και δαχτυλίδι στο χρώμα του παίκτη
+      x.fillStyle = 'rgba(20,12,36,.4)'; x.beginPath(); x.ellipse(g.x, g.y + s * 0.07, s * 0.54, s * 0.1, 0, 0, 7); x.fill();
+      x.strokeStyle = c; x.lineWidth = s * 0.04; x.beginPath(); x.ellipse(g.x, g.y + s * 0.08, s * 0.66, s * 0.135, 0, 0, 7); x.stroke();
 
-      const run = p.walk > 0, w = p.walk, bob = run ? Math.abs(Math.sin(w)) * 0.06 : Math.sin(this.time * 3 + p.look) * 0.012;
-      const dark = U.shade(c, -0.35), skin = '#ffd2a6';
-      x.save(); x.translate(g.x, g.y); x.scale(s * p.face, s);
-      x.lineCap = x.lineJoin = 'round'; x.strokeStyle = U.INK;
-      const L = (this.lw * 1.05) / s, ink = () => { x.lineWidth = L; x.strokeStyle = U.INK; x.stroke(); };
-      const limb = (pts, col, wd) => { for (const [cc, ww] of [[U.INK, wd + L * 2], [col, wd]]) { x.strokeStyle = cc; x.lineWidth = ww; x.beginPath(); pts.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.stroke(); } };
-      if (stun) { x.rotate(Math.sin(this.time * 9) * 0.09); x.translate(0, 0.1); }
-      // πόδια
-      for (const sd of [-1, 1]) {
-        const a = run ? Math.sin(w + (sd > 0 ? Math.PI : 0)) : 0, fx = sd * 0.13 + a * 0.2, fy = -0.06 - (run ? Math.max(0, Math.cos(w + (sd > 0 ? Math.PI : 0))) * 0.12 : 0);
-        limb([[sd * 0.12, -0.36], [fx, fy - 0.04]], '#2f3558', 0.15);
-        x.beginPath(); x.ellipse(fx + 0.05, fy, 0.14, 0.075, 0, 0, 7); x.fillStyle = '#fff'; x.fill(); ink();
-      }
-      x.translate(0, -bob);
-      // καρούλι με το σκοινί στην πλάτη
-      x.beginPath(); x.arc(-0.3, -0.6, 0.17, 0, 7); x.fillStyle = '#8a5531'; x.fill(); ink();
-      x.beginPath(); x.arc(-0.3, -0.6, 0.08, 0, 7); x.fillStyle = '#fff4d6'; x.fill(); ink();
-      // σώμα
-      U.rr(x, -0.27, -0.84, 0.54, 0.54, 0.2); x.fillStyle = c; x.fill();
-      x.save(); x.clip(); x.fillStyle = 'rgba(255,255,255,.85)'; x.fillRect(-0.3, -0.68, 0.6, 0.07); x.fillRect(-0.3, -0.53, 0.6, 0.07); x.fillStyle = 'rgba(28,20,50,.16)'; x.fillRect(-0.3, -0.9, 0.17, 0.7); x.restore();
-      U.rr(x, -0.27, -0.84, 0.54, 0.54, 0.2); ink();
-      // κεφάλι
-      const up = p.shots.length ? -0.035 : 0;
-      x.save(); x.translate(0, -1.08); if (p.shots.length) x.rotate(-0.1);
-      x.beginPath(); x.arc(0, 0, 0.34, 0, 7); x.fillStyle = skin; x.fill(); ink();
-      x.fillStyle = 'rgba(255,110,110,.45)'; x.beginPath(); x.ellipse(0.25, 0.12, 0.065, 0.045, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(-0.1, 0.13, 0.065, 0.045, 0, 0, 7); x.fill();
-      x.strokeStyle = x.fillStyle = U.INK;
-      const blink = (this.time * 0.7 + p.look * 0.37) % 2.6 < 0.09;
-      for (const ex of [-0.02, 0.2]) {
-        if (stun) { x.lineWidth = 0.035; x.beginPath(); x.moveTo(ex - 0.05, -0.04); x.lineTo(ex + 0.05, 0.05); x.moveTo(ex + 0.05, -0.04); x.lineTo(ex - 0.05, 0.05); x.stroke(); }
-        else { x.beginPath(); x.ellipse(ex, 0.01 + up, 0.042, blink ? 0.01 : 0.066, 0, 0, 7); x.fill(); if (!blink) { x.fillStyle = '#fff'; x.beginPath(); x.arc(ex + 0.012, -0.015 + up, 0.016, 0, 7); x.fill(); x.fillStyle = U.INK; } }
-      }
-      x.lineWidth = 0.032; x.beginPath();
-      if (stun) { x.moveTo(0.02, 0.2); x.quadraticCurveTo(0.06, 0.15, 0.1, 0.2); x.quadraticCurveTo(0.14, 0.25, 0.18, 0.2); } else x.arc(0.09, 0.11, 0.08, 0.35, 2.6);
-      x.stroke();
-      this.hat(x, p.look, c, dark, ink);
-      x.restore();
-      // όπλο: κάννη όρθια, από εκεί βγαίνει το βέλος
-      const kb = p.kick * 0.1, bx = GUN, two = p.gun === 'double', metal = p.gun === 'chain' ? '#c3cfe6' : '#f0b440';
-      x.save(); x.translate(0, kb);
-      if (p.ready && !stun) for (const o of two ? [-0.07, 0.07] : [0]) { x.beginPath(); x.moveTo(bx + o, -1.3); x.lineTo(bx + o - 0.08, -1.1); x.lineTo(bx + o + 0.08, -1.1); x.closePath(); x.fillStyle = p.gun === 'chain' ? '#eef3ff' : '#fff'; x.fill(); ink(); }
-      for (const o of two ? [-0.07, 0.07] : [0]) { U.rr(x, bx + o - 0.07, -1.12, 0.14, 0.66, 0.05); x.fillStyle = metal; x.fill(); ink(); }
-      U.rr(x, bx - 0.12, -0.66, 0.24, 0.14, 0.05); x.fillStyle = dark; x.fill(); ink();
-      limb([[0.1, -0.68], [bx - 0.02, -0.52]], c, 0.12);
-      x.beginPath(); x.arc(bx, -0.5, 0.075, 0, 7); x.fillStyle = skin; x.fill(); ink();
-      x.restore();
+      const img = pic('hero-' + p.hero), M = ART.heroes[p.hero], z = s / ART.k, n = ART.run;
+      const joy = (this.phase === 'clear' && this.won) || (this.phase === 'end' && p.hi), run = p.walk > 0 && !stun && !joy;
+      const f = stun ? 1 : joy ? 2 : run ? 3 + (Math.floor((p.walk / 6.283) * n * (2 / M.steps)) % n) : 0;
+      x.save(); x.translate(g.x, g.y + s * 0.06);
+      if (p.safeT > 0 && !stun) x.globalAlpha = Math.sin(this.time * 26) > 0 ? 0.45 : 0.9; // αναβοσβήνει όσο προστατεύεται
+      if (joy) x.translate(0, -Math.abs(Math.sin(this.time * 6 + p.look * 1.3)) * s * 0.16);
+      if (stun) x.rotate(Math.sin(this.time * 7) * 0.05);
+      x.scale(p.face, 1 + (f ? 0 : Math.sin(this.time * 2.6 + p.look) * 0.006)); // ανάσα
+      if (!stun && !joy) x.translate(0, p.kick * s * 0.05);
+      if (seen(img)) {
+        const tip = M.tip[f], armed = f !== 1 && f !== 2;
+        if (armed && p.gun !== 'arrow') { // λάμψη στην κάννη όσο κρατά ειδικό όπλο
+          const X = tip[0] * z, Y = -(tip[1] - M.al) * z, q = x.createRadialGradient(X, Y, 0, X, Y, s * 0.42), k = GIFTS[p.gun].c;
+          q.addColorStop(0, U.rgba(k, p.gunT < 3 && Math.sin(this.time * 18) > 0 ? 0.25 : 0.85)); q.addColorStop(1, U.rgba(k, 0)); x.fillStyle = q; x.fillRect(X - s * 0.45, Y - s * 0.45, s * 0.9, s * 0.9);
+        }
+        x.save();
+        if (armed && !p.ready) { // το βέλος έφυγε: κόβουμε την αιχμή πάνω από την κάννη
+          x.beginPath(); x.rect(-M.ax * z, -M.ay * z, M.w * z, M.h * z); x.rect((tip[0] - M.aw) * z, -(tip[1] + 4) * z, M.aw * 2 * z, (M.al + 4) * z); x.clip('evenodd');
+        }
+        x.drawImage(img, f * M.w, 0, M.w, M.h, -M.ax * z, -M.ay * z, M.w * z, M.h * z);
+        x.restore();
+        if (armed && p.ready && p.gun === 'double') x.drawImage(img, f * M.w + M.ax + tip[0] - M.aw, M.ay - tip[1] - 2, M.aw * 2, M.al + 2, (tip[0] - M.aw - ART.k * 0.09) * z, -(tip[1] - 6) * z, M.aw * 2 * z, (M.al + 2) * z);
+      } else { U.rr(x, -s * 0.25, -s * 1.5, s * 0.5, s * 1.5, s * 0.2); x.fillStyle = c; x.fill(); }
       x.restore();
 
-      if (p.shield) {
-        const y = g.y - s * 0.78, r = s * 1.0;
-        x.fillStyle = 'rgba(90,210,255,.2)'; x.beginPath(); x.arc(g.x, y, r, 0, 7); x.fill();
-        x.strokeStyle = 'rgba(200,245,255,.95)'; x.lineWidth = this.lw * 1.2; x.stroke();
-        x.strokeStyle = '#fff'; x.lineWidth = this.lw * 1.6; x.beginPath(); x.arc(g.x, y, r * 0.84, 3.6 + Math.sin(this.time * 2) * 0.2, 4.5); x.stroke();
+      if (p.shield) { // φυσαλίδα ασπίδας
+        const y = g.y - s * 0.98, r = s * 1.24, q = x.createRadialGradient(g.x, y, r * 0.55, g.x, y, r);
+        q.addColorStop(0, 'rgba(90,210,255,.05)'); q.addColorStop(0.9, 'rgba(90,210,255,.4)'); q.addColorStop(1, 'rgba(225,250,255,.9)');
+        x.fillStyle = q; x.beginPath(); x.arc(g.x, y, r, 0, 7); x.fill();
+        x.save(); x.translate(g.x, y); this.stamp('gloss', r); x.restore();
       }
       if (stun) {
         for (let i = 0; i < 3; i++) {
           const a = this.time * 5 + (i * Math.PI * 2) / 3;
-          x.fillStyle = '#ffe878'; x.strokeStyle = U.INK; x.lineWidth = this.lw * 0.7;
-          U.starPath(x, g.x + Math.cos(a) * s * 0.5, g.y - s * 1.62 + Math.sin(a) * s * 0.13, s * 0.13); x.fill(); x.stroke();
+          x.fillStyle = '#ffe27a'; x.strokeStyle = 'rgba(120,70,0,.6)'; x.lineWidth = this.lw * 0.4;
+          U.starPath(x, g.x + Math.cos(a) * s * 0.5, g.y - s * 2.12 + Math.sin(a) * s * 0.11, s * 0.12); x.fill(); x.stroke();
         }
       }
     }
@@ -649,28 +639,6 @@
         if (over > 0) { l[i - 1].x -= over / 2; l[i].x += over / 2; }
       }
       for (const q of l) this.text(q.p.name, U.clamp(q.x, q.w / 2, this.W - q.w / 2), y, z, U.shade(q.p.color.hex, 0.55), { sw: z * 0.3 });
-    }
-
-    // κάθε παίκτης φορά κάτι άλλο, ώστε να ξεχωρίζει και χωρίς το χρώμα
-    hat(x, i, c, dark, ink) {
-      if (i === 0) { // ναυτικό καπέλο
-        x.beginPath(); x.moveTo(-0.33, -0.16); x.quadraticCurveTo(-0.44, -0.46, 0, -0.45); x.quadraticCurveTo(0.44, -0.46, 0.33, -0.16); x.closePath(); x.fillStyle = '#fff'; x.fill(); ink();
-        U.rr(x, -0.34, -0.24, 0.68, 0.12, 0.04); x.fillStyle = c; x.fill(); ink();
-        U.rr(x, 0.06, -0.15, 0.36, 0.07, 0.035); x.fillStyle = U.INK; x.fill();
-      } else if (i === 1) { // μάσκα και αναπνευστήρας
-        x.beginPath(); x.arc(0, -0.02, 0.35, Math.PI * 1.02, Math.PI * 1.98); x.closePath(); x.fillStyle = '#5a3a28'; x.fill(); ink();
-        U.rr(x, -0.14, -0.36, 0.44, 0.2, 0.08); x.fillStyle = '#bff0ff'; x.fill(); ink();
-        x.strokeStyle = U.INK; x.lineWidth = 0.13; x.beginPath(); x.moveTo(-0.33, 0.08); x.lineTo(-0.36, -0.5); x.stroke();
-        x.strokeStyle = c; x.lineWidth = 0.075; x.stroke();
-      } else if (i === 2) { // ψάθινο
-        x.beginPath(); x.ellipse(0, -0.16, 0.52, 0.12, 0, 0, 7); x.fillStyle = '#f0cf7e'; x.fill(); ink();
-        x.beginPath(); x.moveTo(-0.27, -0.18); x.quadraticCurveTo(-0.25, -0.52, 0, -0.5); x.quadraticCurveTo(0.25, -0.52, 0.27, -0.18); x.closePath(); x.fillStyle = '#f7dc98'; x.fill(); ink();
-        x.fillStyle = c; x.fillRect(-0.26, -0.29, 0.52, 0.1);
-      } else { // μαντίλι
-        x.beginPath(); x.moveTo(-0.3, -0.12); x.lineTo(-0.56, -0.02); x.lineTo(-0.46, -0.24); x.closePath(); x.fillStyle = dark; x.fill(); ink();
-        x.beginPath(); x.arc(0, 0, 0.36, Math.PI * 1.08, Math.PI * 1.92); x.closePath(); x.fillStyle = c; x.fill(); ink();
-        x.fillStyle = '#fff'; for (const [X, Y] of [[-0.15, -0.23], [0.03, -0.28], [0.18, -0.2]]) { x.beginPath(); x.arc(X, Y, 0.035, 0, 7); x.fill(); }
-      }
     }
 
     drawTop(v) { // επίπεδο και χρόνος
