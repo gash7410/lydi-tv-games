@@ -149,7 +149,7 @@
       case 'leave': try { conn.close(); } catch (e) {} onClose(conn); return;
       case 'pick': if (p && isHost(p) && (S.phase === 'lobby' || S.phase === 'over')) pickGame(d.game); return;
       case 'pong': if (p && typeof d.t === 'number') { const r = performance.now() - d.t; if (r >= 0 && r < 3000) p.rtt = p.rtt == null ? r : p.rtt * 0.7 + r * 0.3; } return;
-      case 'tap': case 'jump': case 'move': case 'joy': case 'dash': case 'ans': case 'toss': case 'card': case 'mic':
+      case 'tap': case 'jump': case 'move': case 'joy': case 'dash': case 'ans': case 'toss': case 'card': case 'mic': case 'extra':
         if (p && mini && S.phase === 'play') mini.input(partOf(p), d, performance.now());
         return;
       case 'aim': if (p && isTurn(p)) game.setAim(d.ax, d.p); return;
@@ -489,7 +489,7 @@
     const m = meta();
     $('#gTitle').innerHTML = '';
     $('#gTitle').append(m.title + ' ', Object.assign(document.createElement('span'), { textContent: m.sub }));
-    $('#gTag').textContent = m.tag + ' Από 1 έως 4 παίκτες' + (m.turns ? '.' : ' (αν είσαι μόνος, παίζεις με ρομπότ).');
+    $('#gTag').textContent = m.tag + (m.one ? '' : ' Από 1 έως 4 παίκτες' + (m.turns ? '.' : ' (αν είσαι μόνος, παίζεις με ρομπότ).'));
     $('#gHow').textContent = m.how;
     $('#btnCups').hidden = id !== 'cups';
     renderGames();

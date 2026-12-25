@@ -1,0 +1,33 @@
+<!doctype html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Αγκάθης: Το φαναράκι και τα επτά χελωνάκια</title><link rel="icon" href="data:,"><style>
+body:has(#msg:not([hidden])) :is(.hud,#keys,#pad,#air,#bb){visibility:hidden}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#1d130e;font-family:Georgia,serif;color:#fff6e6;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+.hud{position:fixed;top:max(16px,env(safe-area-inset-top));display:flex;gap:6px;align-items:center;padding:8px 14px;border-radius:14px;background:rgba(24,14,9,.62);min-height:48px}
+.l{left:16px}.r{right:16px;font-size:26px;font-weight:700;gap:10px}.l svg{transition:opacity .3s,transform .3s}.l svg.off{opacity:.2;transform:scale(.8)}
+#pad{position:fixed;left:0;right:0;bottom:max(20px,env(safe-area-inset-bottom));display:none;justify-content:space-between;padding:0 16px;pointer-events:none}
+#pad div{display:flex;gap:12px}#pad button{pointer-events:auto;width:72px;height:72px;border-radius:50%;border:2px solid rgba(255,240,210,.55);background:rgba(30,18,11,.6);color:#fff6e6;font:700 15px Georgia,serif;padding:0;touch-action:none}#pad button.on{background:rgba(214,140,60,.8)}
+#ps{width:44px;height:44px;margin:-4px -8px -4px 4px;border:0;border-radius:10px;background:rgba(255,240,210,.14);color:inherit;font-size:14px;cursor:pointer}
+body:not(.playing) .hud,body:not(.playing) #pad,body:not(.playing) #keys{visibility:hidden}
+@media (pointer:coarse){#pad{display:flex;align-items:flex-end}#keys{display:none!important}}.act{position:relative;width:176px;height:160px}.act button{position:absolute!important}.act [data-k=D]{left:0;bottom:0}.act [data-k=X]{right:62px;top:0}.act .big{right:0;bottom:0;width:84px!important;height:84px!important}
+@media (max-width:360px){#pad button{width:62px;height:62px}#pad div{gap:8px}}
+#keys{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(24,14,9,.75);padding:9px 16px;border-radius:12px;font-size:16px;white-space:nowrap;transition:opacity .8s}#keys.off{opacity:0}
+#air,#bb{position:fixed;top:max(76px,calc(env(safe-area-inset-top) + 66px));left:16px;width:190px;height:24px;border-radius:12px;background:rgba(24,14,9,.65);overflow:hidden;font-size:14px;line-height:24px;text-align:center}#air[hidden],#bb[hidden]{display:none}#air i,#bb i{position:absolute;inset:0 auto 0 0;width:100%;background:#2b8f9c}#bb i{background:#a83a24}#air span,#bb span{position:relative}
+#bb{left:50%;transform:translateX(-50%);width:min(420px,70vw)}
+#msg{position:fixed;inset:0;display:grid;place-items:center;text-align:center;background:rgba(24,14,9,.72) center/cover;font-size:20px;line-height:1.5;padding:24px 20px;overflow:auto;z-index:5}#msg[hidden]{display:none}#msg.pic{place-items:end center;background-color:#1d130e}
+.box{max-width:680px;text-shadow:0 2px 10px rgba(0,0,0,.7)}#msg h1{font-size:clamp(54px,11vw,104px);line-height:1;margin:0}#msg h2{font-size:clamp(30px,5vw,46px);line-height:1.15;margin:0 0 12px}#msg h2 small{font-size:.6em;font-weight:400}#msg p{margin:0 0 12px;text-wrap:pretty}.sub{font-size:24px}.k{color:#ffd58a}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px}#msg button{min-height:52px;padding:0 26px;border:0;border-radius:14px;background:#e39a45;color:#24140a;font:700 19px Georgia,serif;cursor:pointer}#msg button:focus-visible{outline:3px solid #fff}#msg button:disabled{opacity:.55;cursor:default}#msg .alt{background:rgba(30,18,11,.75);color:#fff6e6;border:1px solid rgba(255,240,210,.4)}#msg [hidden]{display:none}
+#msg #mu{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;min-height:44px;font-size:15px;padding:0 14px}
+#map{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#msg #map button{min-height:44px;font-size:16px;padding:0 14px;background:rgba(30,18,11,.8);color:#fff6e6;border:1px solid rgba(255,213,138,.5)}
+#pad button.tip{border-color:#ffd37a;background:rgba(255,190,90,.35);box-shadow:0 0 22px rgba(255,200,100,.6)}
+#pad,#keys,#msg #mu{display:none!important}body.cardon :is(.hud,#air,#bb){visibility:hidden}
+.hud{top:11vh}.l{left:3vw}.r{right:3vw}#ps{display:none}#air,#bb{top:calc(11vh + 62px)}#air{left:3vw}#bb{top:11vh}
+#msg{background-color:#1d130e;overflow:hidden}#msg button.sel{outline:4px solid #fff;outline-offset:3px;transform:scale(1.06)}
+#tvh{margin-top:18px;font-size:17px;opacity:.85}</style></head><body><canvas id="c"></canvas>
+<svg width="0" height="0" style="position:absolute"><symbol id="f" viewBox="0 0 40 40"><path d="M4 36C3 15 14 4 37 3 37 25 26 36 8 32Z" fill="#83b84a"/><path d="M4 37C12 26 20 17 31 9M14 25l1-9M20 19l9 0M12 28l10 0" stroke="#e4f3b8" stroke-width="2" fill="none"/></symbol></svg>
+<div class="hud l" id="lives" role="img" aria-label="Ζωές"><svg width="32" height="32"><use href="#f"/></svg><svg width="32" height="32"><use href="#f"/></svg><svg width="32" height="32"><use href="#f"/></svg></div>
+<div class="hud r"><img src="art2/olive.webp" width="30" height="30" style="object-fit:contain" alt="Χρυσές ελιές"><span id="n">0</span><button id="ps" aria-label="Παύση">❚❚</button></div>
+<div id="air" hidden><i></i><span>Αέρας</span></div><div id="bb" hidden><i></i><span>Κοράκαρος</span></div>
+<div id="keys">← → περπάτημα · Space άλμα · X ρίχνω ελιά · ↓ κύλισμα</div>
+<div id="pad"><div><button data-k="L" aria-label="Αριστερά">◀</button><button data-k="R" aria-label="Δεξιά">▶</button></div><div class="act"><button data-k="D">Κύλα</button><button data-k="X">Ελιά</button><button data-k="J" class="big">Άλμα</button></div></div>
+<div id="msg"><div class="box"><div id="mt">Φορτώνει…</div><div class="row"><button id="mb" disabled>…</button><button id="ma" class="alt" hidden></button></div><div id="tvh">Στο κινητό: μοχλός για επιλογή, «ΟΚ» για συνέχεια</div></div><button id="mu" class="alt"></button></div>
+<script src="tv-bridge.js"></script><script src="levels.js"></script><script src="game2.js"></script></body></html>
