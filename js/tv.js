@@ -46,6 +46,18 @@
     boom: () => { tone(200, 0.28, 'sawtooth', 0.16, 40); tone(90, 0.35, 'square', 0.08, 30, 0.02); },
     pwr: () => [523, 784, 1046, 1568].forEach((f, i) => tone(f, 0.09, 'square', 0.07, null, i * 0.05)),
     hurt: () => { tone(600, 0.5, 'square', 0.12, 60); tone(140, 0.5, 'sawtooth', 0.14, 40, 0.05); },
+    blow: () => { // ριπή αέρα
+      const a = audio(); if (!a) return;
+      const n = Math.round(a.sampleRate * 0.5), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((Math.PI * i) / n);
+      const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+      s.buffer = b; f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(500, a.currentTime); f.frequency.exponentialRampToValueAtTime(2200, a.currentTime + 0.4);
+      g.gain.value = 0.35; s.connect(f).connect(g).connect(a.destination); s.start();
+    },
+    // σκάσιμο φούσκας, από μικρή (1) σε μεγάλη (3)
+    bub1: () => { tone(1100, 0.1, 'sine', 0.26, 2400); tone(2600, 0.05, 'triangle', 0.1, 900, 0.03); },
+    bub2: () => { tone(620, 0.13, 'sine', 0.3, 1700); tone(1900, 0.06, 'triangle', 0.1, 600, 0.04); },
+    bub3: () => { tone(300, 0.18, 'sine', 0.36, 1000); tone(1300, 0.08, 'triangle', 0.12, 380, 0.05); },
     splash: () => { tone(500, 0.4, 'sine', 0.2, 80); tone(1500, 0.25, 'triangle', 0.05, 300, 0.05); },
   };
   addEventListener('keydown', audio, { once: true });
@@ -55,15 +67,22 @@
   const S = { phase: 'lobby', game: localStorage.getItem('tvp_game') || 'cups', players: [], turn: 0, cupsPerRack: 10, winner: null };
   if (!TVP.GAMES.some((g) => g.id === S.game)) S.game = 'cups';
   const meta = (id) => TVP.GAMES.find((g) => g.id === (id || S.game));
+  const MAX_RUN = 3; // πόσες φορές ρίχνει κάποιος στη σειρά όσο βάζει
   const byConn = new Map();
   let peer = null, roomCode = '';
 
   const game = new CupsGame($('#stage'), {
     sfx: (n) => SFX[n] && SFX[n](),
-    onSink: () => {
+    onSink: (i) => {
       const p = S.players[S.turn];
-      banner('ΜΠΗΚΕ!', p && p.color.hex);
-      if (p) send(p, { type: 'result', made: true });
+      banner(i.extra ? 'ΧΡΥΣΟ! Δύο μαζί!' : i.gold ? 'ΧΡΥΣΟ!' : 'ΜΠΗΚΕ!', i.gold ? '#ffc93d' : p && p.color.hex);
+      if (p) send(p, { type: 'result', made: true, gold: i.gold, two: i.extra });
+      renderPlayers(); broadcast();
+    },
+    onMiss: (i) => {
+      const p = S.players[S.turn], by = game.blown && game.blown.name;
+      if (p) send(p, { type: 'result', made: false, how: i.how, far: i.far, by });
+      broadcast();
     },
     onThrowDone,
   });
@@ -141,6 +160,7 @@
     if (!d || typeof d !== 'object') return;
     if (d.type === 'dbg') return window.TVDBG && TVDBG.handle(conn, d);
     const p = byConn.get(conn);
+    if (p) { p.seen = performance.now(); if (p.away) comeBack(p); }
     switch (d.type) {
       case 'join': return join(conn, d);
       case 'start': if (p && isHost(p) && (S.phase === 'lobby' || S.phase === 'over')) startGame(); return;
@@ -152,7 +172,11 @@
       case 'tap': case 'jump': case 'move': case 'joy': case 'dash': case 'ans': case 'toss': case 'card': case 'mic': case 'extra':
         if (p && mini && S.phase === 'play') mini.input(partOf(p), d, performance.now());
         return;
-      case 'aim': if (p && isTurn(p)) game.setAim(d.ax, d.p); return;
+      case 'blow': if (p && S.phase === 'play' && !mini && !isTurn(p)) blow(p, d.d < 0 ? -1 : 1); return;
+      case 'aim':
+        if (p && mini && S.phase === 'play') mini.input(partOf(p), d, performance.now());
+        else if (p && isTurn(p)) game.setAim(d.ax, d.p);
+        return;
       case 'throw':
         if (p && isTurn(p) && game.throw(d.ax, d.p)) { hideBanner(); broadcast(); }
         return;
@@ -165,13 +189,13 @@
     let p = S.players.find((x) => x.cid === cid);
     if (p) {
       if (p.conn && p.conn !== conn) { byConn.delete(p.conn); try { p.conn.close(); } catch (e) {} }
-      p.conn = conn; p.connected = true; p.name = name;
+      p.conn = conn; p.connected = true; p.name = name; p.away = false; p.seen = 0;
     } else {
       if (S.phase !== 'lobby') return conn.send({ type: 'reject', reason: 'Το παιχνίδι έχει ήδη ξεκινήσει. Περίμενε τον επόμενο γύρο.' });
       if (S.players.length >= 4) return conn.send({ type: 'reject', reason: 'Το δωμάτιο είναι γεμάτο (4 παίκτες).' });
       const used = S.players.map((x) => x.color.hex);
       const color = TVP.COLORS.find((c) => !used.includes(c.hex));
-      p = { cid, name, color, conn, connected: true, cups: [], throws: 0, made: 0 };
+      p = { cid, name, color, conn, connected: true, cups: [], throws: 0, made: 0, run: 0, blow: true };
       S.players.push(p);
       SFX.join();
     }
@@ -193,6 +217,25 @@
     renderAll(); broadcast();
   }
 
+  // κινητό που κλείδωσε ή έχασε το Wi‑Fi: η σύνδεση φαίνεται ανοιχτή, αλλά δεν απαντά στα ping
+  const AWAY_MS = 8000;
+  const here = (p) => p.connected && !p.away;
+  let lastTick = 0;
+  function checkAway() {
+    const now = performance.now(), slept = now - lastTick > 4000; // αν «κοιμήθηκε» η ίδια η TV, μη ρίξεις το φταίξιμο στα κινητά
+    lastTick = now;
+    if (slept) return S.players.forEach((p) => { if (p.seen) p.seen = now; });
+    if (S.phase !== 'play' || mini) return;
+    const p = S.players[S.turn];
+    if (!p || !here(p) || !p.seen || now - p.seen < AWAY_MS || game.state !== 'aiming') return;
+    p.away = true; nextTurn(); renderAll();
+  }
+  function comeBack(p) {
+    p.away = false; renderAll();
+    if (S.phase === 'play' && !mini && game.state === 'idle') beginTurn();
+    else broadcast();
+  }
+
   const isHost = (p) => S.players.find((x) => x.connected) === p;
   const isTurn = (p) => S.phase === 'play' && !mini && S.players[S.turn] === p;
   const left = (p) => p.cups.filter((c) => c.alive).length;
@@ -202,7 +245,7 @@
     const q = mini ? partOf(p) : null;
     return {
       type: 'state', phase: S.phase, code: roomCode, game: S.game,
-      ctrl: q && S.phase === 'play' ? mini.ctrl(q) : null,
+      ctrl: S.phase !== 'play' ? null : q ? mini.ctrl(q) : !mini && S.game === 'cups' ? cupsCtrl(p) : null,
       score: q ? { v: q.score, of: mini.WIN } : null,
       me: { name: p.name, color: p.color, index: S.players.indexOf(p) },
       host: isHost(p), count: S.players.length,
@@ -211,6 +254,23 @@
       left: p.cups.length ? left(p) : S.cupsPerRack, total: S.cupsPerRack,
       winner: S.winner ? { name: S.winner.name, color: S.winner.color, me: S.winner === p } : null,
     };
+  }
+  // ό,τι χρειάζεται το κινητό στα ποτηράκια (τα παλιά χειριστήρια το αγνοούν και παίζουν όπως πριν)
+  function cupsCtrl(p) {
+    return {
+      mode: 'cups', rack: p.cups.map((c) => [+c.x.toFixed(2), +c.z.toFixed(2), c.alive ? 1 : 0, c.gold && c.alive ? 1 : 0]),
+      run: p.run || 0, max: MAX_RUN, mine: S.players[S.turn] === p, aim: game.state === 'aiming', live: game.state === 'flying', blow: !!p.blow,
+      map: CupsGame.MAP,
+    };
+  }
+  // «ΦΥΣΑ!»: όποιος περιμένει σπρώχνει το μπαλάκι, μία φορά μέχρι να ξαναρίξει ο ίδιος
+  function blow(p, dir) {
+    const now = performance.now();
+    if (!p.blow || now < (p.blowLock || 0)) return;
+    const r = game.blow(dir, { name: p.name });
+    if (r === 'ok') { p.blow = false; banner(`${p.name}: ΦΟΥΟΥ!`, p.color.hex); renderPlayers(); broadcast(); }
+    else if (r === 'early') p.blowLock = now + 1200; // όποιος πατάει συνέχεια χάνει την ευκαιρία
+    send(p, { type: 'blow', r });
   }
   function broadcast() { S.players.forEach((p) => send(p, stateFor(p))); }
 
@@ -222,21 +282,25 @@
     if (mini) { mini.end(); mini = null; }
     if (S.game !== 'cups') return startMini();
     game.paused = false; $('#stage').hidden = false; $('#playersBar').hidden = false;
-    S.players.forEach((p) => { p.cups = CupsGame.rack(S.cupsPerRack); p.throws = 0; p.made = 0; });
+    S.players.forEach((p) => { p.cups = CupsGame.rack(S.cupsPerRack); p.throws = 0; p.made = 0; p.run = 0; p.blow = true; p.blowLock = 0; });
     S.phase = 'play'; S.turn = 0; S.winner = null;
-    $('#lobby').hidden = true; $('#over').hidden = true; $('#hud').hidden = false;
+    $('#lobby').hidden = true; $('#over').hidden = true; $('#hud').hidden = false; $('#hud').classList.add('cups');
     beginTurn();
   }
 
   function beginTurn() {
     const p = S.players[S.turn];
     if (!p) return;
-    if (!p.connected) {
-      if (!S.players.some((x) => x.connected)) { game.freeze(); banner('Αναμονή για παίκτες…'); return; }
+    if (!here(p)) {
+      if (!S.players.some(here)) { game.freeze(); banner('Αναμονή για παίκτες…'); return; }
       return nextTurn();
     }
+    if (!p.run) {
+      p.blow = true;
+      if (!p.cups.some((c) => c.gold && !c.alive)) CupsGame.moveGold(p.cups);
+    }
     game.setTurn(p);
-    banner(S.players.length > 1 ? `Σειρά: ${p.name}` : `Ρίξε, ${p.name}!`, p.color.hex, true);
+    banner(p.run ? 'Μπήκε! Ξαναρίξε' : S.players.length > 1 ? `Σειρά: ${p.name}` : `Ρίξε, ${p.name}!`, p.color.hex, true);
     renderPlayers(); broadcast();
   }
 
@@ -244,16 +308,18 @@
     const p = S.players[S.turn];
     if (!p) return;
     p.throws++; if (made) p.made++;
-    if (!made) send(p, { type: 'result', made: false });
     if (left(p) === 0) return win(p);
+    if (made && here(p) && ++p.run < MAX_RUN) return beginTurn(); // μπήκε: ξαναρίχνει
+    p.run = 0;
     nextTurn();
   }
 
   function nextTurn() {
     const n = S.players.length;
+    if (S.players[S.turn]) S.players[S.turn].run = 0;
     for (let i = 1; i <= n; i++) {
       const j = (S.turn + i) % n;
-      if (S.players[j].connected) { S.turn = j; return beginTurn(); }
+      if (here(S.players[j])) { S.turn = j; return beginTurn(); }
     }
     beginTurn();
   }
@@ -269,7 +335,7 @@
     try { window.TVDBG && TVDBG.mark('ξεκινά παιχνίδι ' + S.game + ' με ' + parts.length + ' παίκτες'); } catch (e) {}
     mini = minis[S.game];
     game.freeze(); game.paused = true; $('#stage').hidden = true;
-    $('#lobby').hidden = true; $('#over').hidden = true; $('#hud').hidden = false; $('#playersBar').hidden = true;
+    $('#lobby').hidden = true; $('#over').hidden = true; $('#hud').hidden = false; $('#hud').classList.remove('cups'); $('#playersBar').hidden = true;
     mini.begin(parts);
     broadcast();
   }
@@ -303,7 +369,7 @@
     hideBanner();
     const rank = [...S.players].sort((a, b) => left(a) - left(b) || a.throws - b.throws);
     showOver(p, `Καθάρισε όλα τα ποτηράκια σε ${p.throws} ρίψεις`,
-      rank.map((q) => ({ name: q.name, color: q.color, st: `${q.made}/${S.cupsPerRack} ποτηράκια · ${q.throws} ρίψεις` })));
+      rank.map((q) => ({ name: q.name, color: q.color, st: `${S.cupsPerRack - left(q)}/${S.cupsPerRack} ποτηράκια · ${q.throws} ρίψεις` })));
     renderPlayers(); broadcast();
   }
 
@@ -354,12 +420,17 @@
     const el = $('#playersBar'); el.replaceChildren();
     S.players.forEach((p, i) => {
       const d = document.createElement('div');
-      d.className = 'pl' + (i === S.turn && S.phase === 'play' ? ' cur' : '') + (p.connected ? '' : ' off');
+      d.className = 'pl' + (i === S.turn && S.phase === 'play' ? ' cur' : '') + (here(p) ? '' : ' off');
       d.style.setProperty('--c', p.color.hex);
-      const dots = p.cups.map((c) => `<i class="${c.alive ? '' : 'gone'}"></i>`).join('');
-      d.innerHTML = `<div class="nm"></div><div class="dots">${dots}</div><div class="lf"></div>`;
-      d.querySelector('.nm').textContent = p.name + (p.connected ? '' : ' (εκτός)');
-      d.querySelector('.lf').textContent = `${left(p)} απομένουν`;
+      const cur = i === S.turn && S.phase === 'play';
+      // μικρογραφία της τριάδας του, όπως είναι και στο τραπέζι
+      const rows = new Map();
+      p.cups.forEach((c) => rows.set(c.z, (rows.get(c.z) || '') + `<i class="${c.alive ? (c.gold ? 'gold' : '') : 'gone'}"></i>`));
+      const dots = [...rows.entries()].sort((a, b) => b[0] - a[0]).map((r) => `<div>${r[1]}</div>`).join('');
+      const run = cur && S.players.length > 1 ? `<div class="run">${[0, 1, 2].map((k) => `<i class="${k < p.run ? 'in' : k === p.run ? 'now' : ''}"></i>`).join('')}</div>` : '';
+      d.innerHTML = `<div class="nm"></div><div class="dots">${dots}</div><div class="lf"></div>${run}${!cur && S.players.length > 1 ? `<div class="air${p.blow ? '' : ' used'}">${p.blow ? 'ΦΥΣΑ έτοιμο' : 'ΦΥΣΑ ✕'}</div>` : ''}`;
+      d.querySelector('.nm').textContent = p.name + (here(p) ? '' : ' (εκτός)');
+      d.querySelector('.lf').textContent = left(p) === 1 ? 'Μένει 1' : `Μένουν ${left(p)}`;
       el.appendChild(d);
     });
   }
@@ -500,7 +571,7 @@
   }
 
   // μέτρηση καθυστέρησης δικτύου για κάθε κινητό (χρειάζεται στο «Αστεράκι»)
-  setInterval(() => S.players.forEach((p) => send(p, { type: 'ping', t: performance.now() })), 1500);
+  setInterval(() => { S.players.forEach((p) => send(p, { type: 'ping', t: performance.now() })); checkAway(); }, 1500);
 
   pickGame(S.game);
   renderAll();

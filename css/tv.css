@@ -122,6 +122,26 @@ h1 span { display: block; color: #ff4d5e; font-size: .72em; margin-top: .6vh; }
 .pl .dots i.gone { background: rgba(255,255,255,.15); }
 .pl .lf { font-size: 1.7vh; color: #c9c2e6; }
 
+/* Ποτηράκια: οι κάρτες πάνε στα πλάγια, για να μην κρύβουν το τραπέζι και το μπαλάκι */
+#hud.cups #banner { top: 2.2vh; font: 800 4vh/1.2 'Noto Sans', sans-serif; color: #fff; text-shadow: none; background: rgba(16,6,26,.86); border: .4vh solid var(--c); border-radius: 99px; padding: .7vh 3.4vh; }
+#hud.cups #playersBar { top: 27vh; bottom: 5vh; padding: 0 3vw; display: grid; grid-template-columns: 17.5vw 17.5vw; grid-auto-rows: min-content; justify-content: space-between; align-content: end; gap: 2.4vh 0; }
+#hud.cups .pl { min-width: 0; padding: 1.4vh 1.8vh 1.6vh; background: rgba(16,6,26,.82); position: relative; }
+#hud.cups .pl.cur { background: rgba(16,6,26,.92); transform: none; }
+#hud.cups .pl .nm { font-size: 2.8vh; }
+#hud.cups .pl .dots { display: block; margin: 1vh 0 .8vh; }
+#hud.cups .pl .dots div { display: flex; justify-content: center; gap: .55vh; margin-bottom: .4vh; }
+#hud.cups .pl .dots i { width: 2.1vh; height: 2.1vh; border: .35vh solid rgba(255,255,255,.85); }
+#hud.cups .pl .dots i.gone { border-color: transparent; background: rgba(255,255,255,.12); }
+#hud.cups .pl .dots i.gold { background: #ffc21f; box-shadow: 0 0 1.2vh #ffc21f; }
+#hud.cups .pl .lf { font-size: 2.1vh; color: #ece6fa; }
+.pl .run { position: absolute; right: 1.8vh; bottom: 1.7vh; display: flex; gap: .6vh; }
+.pl .run i { width: 1.9vh; height: 1.9vh; border-radius: 50%; background: rgba(255,255,255,.2); }
+.pl .run i.in { background: #3ddc84; }
+.pl .run i.now { background: #fff; animation: runnow .7s ease-in-out infinite alternate; }
+@keyframes runnow { to { opacity: .45; } }
+.pl .air { position: absolute; right: 1.8vh; bottom: 1.5vh; font: 800 1.8vh 'Noto Sans', sans-serif; color: #bfe9ff; }
+.pl .air.used { color: #a79dc0; }
+
 /* ---------- τέλος ---------- */
 #over { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8,4,24,.6); }
 .over-card {

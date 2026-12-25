@@ -47,10 +47,23 @@
   <div class="pad-info"><b id="padName"></b><span id="padLeft"></span></div>
   <div id="pad">
     <div class="target"><div class="tri"></div></div>
-    <div id="meter"><div id="meterFill"></div></div>
+    <div id="cupsView" class="cups-view" aria-hidden="true" hidden></div>
+    <div id="meter"><div id="meterZone" hidden></div><div id="meterFill"></div><i id="meterLast" hidden></i></div>
     <div id="ball"></div>
     <div class="pad-hint" id="padHint">Σύρε το μπαλάκι προς τα πάνω<br><small>όσο πιο ψηλά, τόσο πιο δυνατά · λοξά για στόχευση</small></div>
+    <div id="shotMsg" class="shot-msg" aria-live="polite"></div>
+    <button id="goldBtn" class="gold-btn" type="button" hidden><b>×2</b><span>Πάτα την!</span></button>
   </div>
+</section>
+
+<section id="scrBlow" class="scr play-scr" hidden>
+  <div class="pad-info"><b class="pName"></b><span id="blowLeft"></span></div>
+  <p id="blowMsg" class="joy-msg" aria-live="polite"></p>
+  <div class="blow-wrap">
+    <button id="blowL" class="blow-btn l" type="button" aria-label="Φύσα το μπαλάκι αριστερά"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M92 34H34M80 50H12M92 66H40M34 26 8 50l26 24" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ΦΥΣΑ</span></button>
+    <button id="blowR" class="blow-btn r" type="button" aria-label="Φύσα το μπαλάκι δεξιά"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M8 34h58M20 50h68M8 66h52M66 26l26 24-26 24" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ΦΥΣΑ</span></button>
+  </div>
+  <p id="blowSub" class="play-sub"></p>
 </section>
 
 <section id="scrTap" class="scr play-scr" hidden>
@@ -84,6 +97,10 @@
         <div id="gpStick" class="gp-stick" aria-label="Κατεύθυνση">
           <i class="gp-arr up"></i><i class="gp-arr rt"></i><i class="gp-arr dn"></i><i class="gp-arr lf"></i>
           <div id="gpKnob" class="gp-knob"></div>
+        </div>
+        <div id="gpStrip" class="gp-strip" role="group" aria-label="Λωρίδα κίνησης: σύρε δεξιά ή αριστερά" hidden>
+          <i class="gp-rail"></i>
+          <div id="gpPuck" class="gp-puck"><svg viewBox="0 0 48 24" aria-hidden="true"><path d="M12 4 4 12l8 8M36 4l8 8-8 8"/></svg></div>
         </div>
       </div>
       <div class="gp-right">
@@ -143,22 +160,24 @@
       <div class="xr-btns">
         <button id="btnThrow" class="cbtn throw" type="button"><i>🃏</i>ΠΕΤΑ</button>
         <button id="btnTake" class="cbtn take" type="button"><i>✋</i>ΠΑΡΕ ΤΑ</button>
+        <div id="ckSay" class="ck-say" hidden></div>
       </div>
     </div>
     <p id="cardsSub" class="xr-sub"></p>
     <div id="cardsHint" class="xr-hint"></div>
-    <button id="btnLast" class="ck-last" type="button" hidden>☝ ΤΕΛΕΥΤΑΙΟ!</button>
+    <button id="btnLast" class="ck-last" type="button" hidden>ΤΕΛΕΥΤΑΙΟ!</button>
+    <button id="btnCatch" class="ck-catch" type="button" hidden>ΠΙΑΣ' ΤΟΝ!<small></small></button>
     <div id="ckPick" class="ck-pick" hidden>
-      <div class="ck-pick-in">
-        <b>Διάλεξε χρώμα 🌈</b>
-        <div class="ck-cols"><button type="button" data-col="R" style="--kc:#ec3b43">Κόκκινο</button><button type="button" data-col="Y" style="--kc:#ffc21a">Κίτρινο</button><button type="button" data-col="G" style="--kc:#22b35e">Πράσινο</button><button type="button" data-col="B" style="--kc:#2d7ff0">Μπλε</button></div>
+      <div class="ck-pick-in" role="dialog" aria-modal="true" aria-labelledby="ckPickT">
+        <b id="ckPickT">Διάλεξε χρώμα</b>
+        <div class="ck-cols"><button type="button" data-col="R" style="--kc:#ec3b43"><span>Κόκκινο</span></button><button type="button" data-col="Y" style="--kc:#ffc21a"><span>Κίτρινο</span></button><button type="button" data-col="G" style="--kc:#22b35e"><span>Πράσινο</span></button><button type="button" data-col="B" style="--kc:#2d7ff0"><span>Μπλε</span></button></div>
         <button id="ckPickNo" type="button" class="ck-no">Άκυρο</button>
       </div>
     </div>
   </div>
 </section>
 
-<div id="fxMsg" class="fx-msg"></div>
+<div id="fxMsg" class="fx-msg" aria-live="polite"></div>
 <div id="flash"></div>
 
 <div id="exitDlg" class="exit-dlg" hidden>
@@ -172,6 +191,7 @@
 </div>
 <script src="js/vendor/peerjs.min.js"></script>
 <script src="js/common.js"></script>
+<script src="js/chroma-cards.js"></script>
 <script src="js/controller.js"></script>
 </body>
 </html>
