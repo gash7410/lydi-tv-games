@@ -10,3 +10,7 @@ loginkey*.txt
 CODE.txt
 code.txt
 *.key
+
+# προσωρινά από την παραγωγή εικόνων
+__pycache__/
+art/gen/**/*.log

@@ -1,0 +1,5 @@
+cd "$(dirname "$0")"; G=/data/home/.local/bin/gpt-image
+A="Studio macro photograph of one single perfect spherical FROZEN soap bubble, exactly centered, filling 88 percent of the frame, on a pure solid black background. Thin ice shell with delicate white and pale blue feathery frost crystals and snowflake ferns growing over the surface, bright icy rim, still transparent and dark between the crystals. No other objects, no text."
+[ -s ice.png ] || $G "$A" ice.png --aspect 1:1 || $G "$A" ice.png --aspect 1:1
+B="Photorealistic small wooden supply crate, straight frontal view, square front face with a plain smooth plank panel (nothing on it), metal corners, hanging by four ropes from an open white and cream fabric parachute directly above it. Crate is large, about 45 percent of the image height, parachute as wide as 1.6 crates. Symmetrical, centered, fully visible with margin, soft daylight. Background perfectly flat uniform pure chroma key green #00FF00, no shadow, no text."
+[ -s gift.png ] || $G "$B" gift.png --aspect 2:3 || $G "$B" gift.png --aspect 2:3

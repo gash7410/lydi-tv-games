@@ -17,7 +17,7 @@
     ? 'Ακόμα συνδέεται… Έλεγξε ότι το κινητό έχει internet.'
     : 'Ακόμα συνδέεται… Βάλε το κινητό στο ίδιο Wi‑Fi με την τηλεόραση (όχι δεδομένα κινητής ή Wi‑Fi επισκεπτών).';
 
-  function show(id) { ['#scrJoin', '#scrWait', '#scrPad', '#scrBlow', '#scrTap', '#scrRun', '#scrPlat', '#scrChoice', '#scrCards', '#scrMic'].forEach((s) => ($(s).hidden = s !== id)); }
+  function show(id) { ['#scrJoin', '#scrWait', '#scrPad', '#scrBlow', '#scrTap', '#scrRun', '#scrPlat', '#scrChoice', '#scrCards', '#scrMic', '#scrDrive', '#scrBoard', '#scrLj'].forEach((s) => ($(s).hidden = s !== id)); }
   const sendMsg = (m) => { if (conn && conn.open) try { conn.send(m); } catch (e) {} };
   function setConn(ok, t) { const c = $('#conn'); c.textContent = t; c.classList.toggle('ok', !!ok); }
 
@@ -219,6 +219,7 @@
       $('#tapLabel').textContent = s.ctrl.label;
       $('#tapSub').textContent = s.ctrl.sub || '';
       $('#tapBtn').classList.toggle('off', !s.ctrl.active);
+      starPad(s.ctrl);
       return;
     }
     if (s.phase === 'play' && s.ctrl && s.ctrl.mode === 'joy') {
@@ -234,9 +235,18 @@
       $('#platShoot').textContent = s.ctrl.btn || 'ΩΘΗΣΗ';
       $('#platShoot').classList.remove('dim');
       dashCd = s.ctrl.cdMs || 1400;
+      dashReady = Math.min(dashReady, performance.now() + dashCd);
+      dashHold = s.ctrl.hold || 0;
+      $('#platShoot').classList.toggle('water', !!s.ctrl.water);
+      if (s.ctrl.active) $('#platSub').textContent = s.ctrl.hint || '';
       $('#scrPlat').classList.toggle('off', !s.ctrl.active);
       if (!s.ctrl.active) stickEnd();
+      if (!s.ctrl.active || !dashHold) dashDrop();
       return;
+    }
+    if (s.phase === 'play' && s.ctrl && s.ctrl.kind === 'lj') {
+      if ($('#scrLj').hidden) { show('#scrLj'); vibrate(30); }
+      return ljUi(s.ctrl);
     }
     if (s.phase === 'play' && s.ctrl && s.ctrl.mode === 'run') {
       if ($('#scrRun').hidden) { show('#scrRun'); vibrate(30); }
@@ -260,6 +270,14 @@
       $('#platExtra').hidden = !s.ctrl.extra;
       $('#scrPlat').classList.toggle('off', !s.ctrl.active);
       return;
+    }
+    if (s.phase === 'play' && s.ctrl && s.ctrl.mode === 'drive') {
+      if ($('#scrDrive').hidden) { show('#scrDrive'); vibrate(30); }
+      return driveUi(s.ctrl);
+    }
+    if (s.phase === 'play' && s.ctrl && s.ctrl.mode === 'board') {
+      if ($('#scrBoard').hidden) { show('#scrBoard'); vibrate(30); }
+      return boardUi(s.ctrl);
     }
     if (s.phase === 'play' && s.ctrl && s.ctrl.mode === 'cards') {
       if ($('#scrCards').hidden) { show('#scrCards'); vibrate(30); }
@@ -292,6 +310,70 @@
     }
   }
 
+  // ---------- πίστα στο κινητό (Κρυφή Φάλαγγα) ----------
+  const BD_T = [['Αρχηγός', 8, 'Ο ισχυρότερος. Χάνει μόνο αν του επιτεθεί η Μάντισσα.'], ['Επίλεκτος', 7, 'Χάνει μόνο από τον αρχηγό.'], ['Ιππέας', 6, 'Έως 2 τετράγωνα σε ευθεία.'], ['Οπλίτης', 5, 'Η ραχοκοκαλιά του στρατού.'], ['Μηχανικός', 4, 'Εξουδετερώνει παγίδες.'], ['Τοξότης', 3, 'Χτυπά στα 2 τετράγωνα όποιον έχει έως 4.'], ['Δρομέας', 2, 'Τρέχει όσο θέλει σε ευθεία.'], ['Μάντισσα', 1, 'Αποκαλύπτει εχθρό στα 2 τετράγωνα.'], ['Παγίδα', 0, 'Δεν κινείται. Παίρνει μαζί της όποιον την πατήσει.'], ['Λάβαρο', 0, 'Δεν κινείται. Αν το χάσεις, χάνεις.']];
+  const bdGrid = $('#bdGrid'), bdCells = [], bdSend = (act, v) => sendMsg({ type: 'card', act, v });
+  let bdKey = [], bdPh = '', bdMe = 0;
+  for (let i = 0; i < 81; i++) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'bd-c'; b.innerHTML = '<i class="bdp" hidden></i><b hidden></b>'; b.dataset.i = i;
+    bdGrid.append(b); bdCells.push(b);
+  }
+  bdGrid.addEventListener('click', (e) => { const b = e.target.closest('.bd-c'); if (!b) return; vibrate(10); bdSend('cell', +b.dataset.i); });
+  $('#bdRoster').innerHTML = BD_T.map((t, i) => `<li><i class="bdp" style="--x:${i};--y:var(--army)"></i><b>${t[1] || '✕'}</b><span><strong>${t[0]}</strong> ${t[2]}</span></li>`).join('');
+  $('#bdSparta').addEventListener('click', () => { vibrate(20); bdSend('army', 0); });
+  $('#bdAthens').addEventListener('click', () => { vibrate(20); bdSend('army', 1); });
+  $('#bdCont').addEventListener('click', () => { vibrate(20); bdSend('cont'); });
+  $('#bdMix').addEventListener('click', () => { vibrate(15); bdSend('mix'); });
+  $('#bdGo').addEventListener('click', () => { vibrate(30); bdSend('go'); });
+  $('#bdSkip').addEventListener('click', () => bdSend('skip'));
+  document.querySelectorAll('.bd-seg button').forEach((b) => b.addEventListener('click', () => { vibrate(10); bdSend('level', +b.dataset.lv); }));
+  const bdRules = (on) => { $('#bdRules').hidden = !on; $('#bdHelp').setAttribute('aria-expanded', on); if (on) $('#bdClose').focus({ preventScroll: true }); };
+  $('#bdHelp').addEventListener('click', () => bdRules($('#bdRules').hidden));
+  $('#bdClose').addEventListener('click', () => bdRules(false));
+  // γράμμα τετραγώνου -> [είδος 0-9 ή 10 (μανδύας), δικό μου, φανερό, έχει κινηθεί]
+  function bdPiece(ch) {
+    if (ch === '.' || !ch) return null;
+    if (ch === '?' || ch === '!') return { t: 10, mine: false, moved: ch === '!' };
+    const c = ch.charCodeAt(0);
+    return c >= 107 ? { t: c - 107, mine: false } : c >= 97 ? { t: c - 97, mine: true } : { t: c - 65, mine: true, seen: true };
+  }
+  function boardUi(c) {
+    const title = c.ph === 'title', game = !!c.b && c.ph !== 'title';
+    if (c.ph !== bdPh) { if (c.ph === 'title' || c.ph === 'setup') bdRules(false); bdPh = c.ph; }
+    if (c.me != null) bdMe = c.me;
+    $('#scrBoard').style.setProperty('--army', bdMe); $('#scrBoard').classList.toggle('my', !!c.my || c.ph === 'setup');
+    $('#bdTitle').hidden = !title; $('#bdPlay').hidden = !game; $('#bdHelp').hidden = !game;
+    const foe = ['η Αθήνα', 'η Σπάρτη'][bdMe];
+    $('#bdTurn').textContent = c.label || (title ? '' : c.ph === 'setup' ? 'Στήσιμο' : c.ph === 'duel' ? 'Μονομαχία!' : c.ph === 'end' ? 'Τέλος μάχης' : c.ph === 'play' ? (c.my ? 'Σειρά σου' : `Παίζει ${foe}`) : c.ph === 'err' ? 'Δεν φορτώθηκε. Δες την τηλεόραση' : c.sub ? '' : 'Φορτώνει…');
+    if (title) {
+      document.querySelectorAll('.bd-seg button').forEach((b) => { const on = +b.dataset.lv === c.lv; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+      $('#bdCont').hidden = !c.cont;
+    }
+    $('#bdWait').hidden = title || game;
+    if (!game) { // περιμένει ή φορτώνει
+      const w = c.ph === 'watch', er = c.ph === 'err';
+      $('#bdWaitT').textContent = w ? c.label : er ? 'Η μάχη δεν φορτώθηκε' : 'Οι στρατοί παρατάσσονται…';
+      $('#bdWaitS').textContent = w ? `${c.sub}. Δες τη μάχη στην τηλεόραση.` : 'Κοίτα την τηλεόραση.';
+      if (!title) $('#bdTurn').textContent = '';
+      return;
+    }
+    const mv = Object.fromEntries((c.mv || []).map((m) => [m[0], m[1]])), can = new Set(c.can || []), last = c.last || [];
+    bdCells.forEach((b, i) => {
+      const p = bdPiece(c.b[i]), k = [c.b[i], mv[i] || '', c.sel === i, can.has(i), last.includes(i), bdMe].join();
+      if (k === bdKey[i]) return; bdKey[i] = k;
+      const pic = b.firstChild, n = b.lastChild;
+      b.className = 'bd-c' + (mv[i] ? ' m-' + mv[i] : '') + (c.sel === i ? ' sel' : '') + (can.has(i) ? ' can' : '') + (last.includes(i) ? ' last' : '') + (p && p.seen ? ' seen' : '');
+      pic.hidden = !p; n.hidden = !p || p.t > 7;
+      if (p) { pic.style.setProperty('--x', p.t); pic.style.setProperty('--y', p.mine ? bdMe : 1 - bdMe); if (p.t < 8) n.textContent = BD_T[p.t][1]; }
+      const act = { m: 'πήγαινε εδώ', a: 'επίθεση', s: 'βέλος', r: 'αποκάλυψη' }[mv[i]];
+      b.setAttribute('aria-label', `Σειρά ${9 - Math.floor(i / 9)}, στήλη ${(i % 9) + 1}: ${!p ? 'άδειο' : p.t === 10 ? 'άγνωστος εχθρός' : (p.mine ? '' : 'εχθρός ') + BD_T[p.t][0]}${act ? ', ' + act : ''}`);
+    });
+    const nt = c.note || ['', ''], sp = c.sel >= 0 ? bdPiece(c.b[c.sel]) : null;
+    $('#bdName').textContent = nt[0]; $('#bdTxt').textContent = nt[1] || (nt[0] ? '' : c.ph === 'play' ? (c.my ? 'Διάλεξε ένα πιόνι με φωτεινό πλαίσιο.' : 'Κοίτα την τηλεόραση.') : c.ph === 'duel' ? 'Κοίτα την τηλεόραση!' : '');
+    $('#bdPic').hidden = !sp; if (sp) { $('#bdPic').style.setProperty('--x', sp.t); $('#bdPic').style.setProperty('--y', bdMe); }
+    $('#bdSetup').hidden = c.ph !== 'setup'; $('#bdSkip').hidden = c.ph !== 'duel';
+  }
+
   // ---------- μεγάλο κουμπί (Αστεράκι, Μπαλόνια) ----------
   const tapBtn = $('#tapBtn');
   tapBtn.addEventListener('pointerdown', (e) => {
@@ -301,6 +383,27 @@
     vibrate(12);
   });
   tapBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // Αστεράκι: ίδιο κουμπί με νυχτερινό θόλο, αποτέλεσμα γύρου και στοίχημα ×2.
+  // Παλιά τηλεόραση δεν στέλνει ctrl.kind, οπότε μένει το απλό κουμπί.
+  let starSt = '';
+  function starPad(c) {
+    const on = c.kind === 'star', scr = $('#scrTap');
+    scr.classList.toggle('star', on); $('#starBar').hidden = !on;
+    if (!on) { $('#tapPts').hidden = true; starSt = ''; return; }
+    const r = c.res, pts = r && r.pts;
+    scr.dataset.st = c.st === 'res' ? (r && r.place === 1 ? 'win' : r && r.place ? 'ok' : 'none') : c.st;
+    scr.classList.toggle('gold', !!c.gold);
+    $('#tapPts').hidden = !pts;
+    $('#tapPts').textContent = pts ? `${pts > 0 ? '+' : '−'}${Math.abs(pts)} ${Math.abs(pts) === 1 ? 'πόντος' : 'πόντοι'}` : '';
+    const b = c.bet, bt = $('#starBet');
+    bt.setAttribute('aria-pressed', String(b.on)); bt.disabled = !b.can || (!b.on && !b.left);
+    $('#starBetTxt').textContent = b.on ? 'Διπλασιάζεις αυτόν τον γύρο' : b.left ? `Διπλασίασε τον γύρο (${b.left} ${b.left === 1 ? 'φορά' : 'φορές'} ακόμα)` : 'Δεν έχεις άλλα διπλά';
+    $('#starBest').textContent = `${c.pts} από ${c.goal} πόντους${c.best != null ? `, ρεκόρ ${c.best} ms` : ''}`;
+    if (c.st !== starSt && c.st === 'go') vibrate(25); // άρχισε ο γύρος (όχι το χρυσό)
+    starSt = c.st;
+  }
+  $('#starBet').addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.currentTarget.disabled) return; sendMsg({ type: 'extra', on: true }); vibrate(18); });
 
   // ---------- τρέξιμο + άλμα (Δασόδρομος) ----------
   // το «ΤΡΕΞΕ» στέλνει tap και πριν τη σφυρίχτρα, ώστε να μετράει η άκυρη εκκίνηση
@@ -315,6 +418,63 @@
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
 
+
+  // ---------- Άλμα εις μήκος: δύο πόδια εναλλάξ, κράτα και άφησε για τη γωνία, πόδια μπροστά στον αέρα ----------
+  let ljC = {}, ljNext = 0, ljT0 = 0, ljId = null, ljRaf = 0, ljSent = false;
+  const ljAngle = (ms) => 10 + 60 * Math.min(1, ms / (ljC.hold || 800));
+  function ljFoot() { ['#ljL', '#ljR'].forEach((q, i) => $(q).classList.toggle('next', ljC.st === 'run' && !ljT0 && ljNext === i)); }
+  function ljDraw(a) { $('#ljNeedle').style.transform = `rotate(${-a}deg)`; $('#ljJump').classList.toggle('sweet', a >= 40 && a <= 50); }
+  function ljUi(c) {
+    const was = ljC.st; ljC = c;
+    if (c.st !== was) {
+      ljSent = false;
+      if (c.st === 'run') { ljNext = 0; vibrate(40); }
+      if (c.st !== 'run' && c.st !== 'plant') { ljT0 = 0; ljId = null; ljDraw(10); }
+    }
+    const el = $('#scrLj'), air = c.st === 'air';
+    el.dataset.st = c.st; el.classList.toggle('near', !!c.near && c.st === 'run');
+    $('#ljFeet').hidden = !air; if (!air) $('#ljFeet').classList.remove('used');
+    ['#ljJump', '#ljL', '#ljR'].forEach((q) => ($(q).hidden = air));
+    $('#ljPlace').textContent = c.best != null ? `${c.place ? c.place + 'ος, ' : ''}${c.best.toFixed(2).replace('.', ',')} μ.` : '';
+    $('#ljMsg').textContent = c.st === 'run' ? (c.near ? 'Πάτα στη λευκή σανίδα' : 'Αριστερό, δεξί, γρήγορα') : c.label || '';
+    $('#ljMsg').classList.toggle('bad', c.st === 'done' && !!c.foul);
+    $('#ljSub').textContent = c.st === 'run' ? '' : c.st === 'count' ? `Άνεμος ${c.wind} μ/δ` : c.sub || '';
+    $('#ljHint').textContent = ljT0 || c.st === 'plant' ? 'Άφησε στο πράσινο' : c.st === 'run' && !c.near ? 'Ανοίγει κοντά στη σανίδα' : 'Κράτα και άφησε στο πράσινο';
+    $('#ljTries').innerHTML = Array.from({ length: c.of || 3 }, (_, i) => { const d = (c.tries || [])[i]; return `<li class="${d === undefined ? (i + 1 === c.round ? 'now' : '') : d === null ? 'bad' : d === c.best ? 'best' : ''}">${d === undefined ? i + 1 : d === null ? 'Άκυρο' : d.toFixed(2).replace('.', ',')}</li>`; }).join('');
+    ljFoot();
+  }
+  ['#ljL', '#ljR'].forEach((q, i) => $(q).addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const b = e.currentTarget;
+    if (ljC.st !== 'run' || ljT0) return;
+    sendMsg({ type: 'tap', f: i });
+    const good = ljNext === i; ljNext = 1 - i; ljFoot();
+    b.classList.remove('hit', 'wrong'); void b.offsetWidth; b.classList.add(good ? 'hit' : 'wrong'); vibrate(good ? 9 : 30);
+  }));
+  function ljLoop() {
+    if (!ljT0) return;
+    const ms = performance.now() - ljT0;
+    ljDraw(ljAngle(ms));
+    if (ms >= (ljC.hold || 800)) return ljUp();
+    ljRaf = requestAnimationFrame(ljLoop);
+  }
+  function ljUp(e) {
+    if (!ljT0 || (e && e.pointerId !== ljId)) return;
+    const ms = Math.round(performance.now() - ljT0);
+    ljT0 = 0; ljId = null; ljSent = true; cancelAnimationFrame(ljRaf);
+    ljDraw(ljAngle(ms)); sendMsg({ type: 'jump', h: 0, ms }); vibrate(35);
+    $('#ljJump').classList.remove('held');
+  }
+  $('#ljJump').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (ljC.st !== 'run' || !ljC.near || ljT0 || ljSent) return;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+    ljT0 = performance.now(); ljId = e.pointerId; sendMsg({ type: 'jump', h: 1 }); vibrate(25);
+    $('#ljJump').classList.add('held'); $('#ljHint').textContent = 'Άφησε στο πράσινο'; ljFoot(); ljLoop();
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => $('#ljJump').addEventListener(n, ljUp));
+  $('#ljFeet').addEventListener('pointerdown', (e) => { e.preventDefault(); if (ljC.st !== 'air' || e.currentTarget.classList.contains('used')) return; e.currentTarget.classList.add('used'); sendMsg({ type: 'extra', on: true }); vibrate(20); });
+  ['#ljL', '#ljR', '#ljJump', '#ljFeet'].forEach((q) => $(q).addEventListener('contextmenu', (e) => e.preventDefault()));
 
   // ---------- οριζόντιο gamepad: μοχλός + 3 κουμπιά (Ζούγκλα, Φουσκοπάντα) ----------
   // ο μοχλός στέλνει την κατεύθυνση όταν αλλάζει (και ξανά κάθε 400ms, μήπως χαθεί μήνυμα)
@@ -332,7 +492,7 @@
     $('#platJump').hidden = one;
     if (one) $('#platExtra').hidden = true;
     stick.hidden = m === 'strip'; strip.hidden = m !== 'strip';
-    shoot.classList.remove('wait', 'mash', 'cool'); gunKey = '';
+    dashDrop(); dashHold = 0; shoot.classList.remove('wait', 'mash', 'cool', 'water'); gunKey = '';
     if (gpModeCb) gpModeCb(m);
   }
   // ---------- λωρίδα (Φούσκες): το σημείο της λωρίδας είναι το σημείο της αρένας όπου θα τρέξει ο παίκτης ----------
@@ -405,6 +565,50 @@
     else if (stripId === null) stripPut(stripV);
     if (!stripMoves) { stripId = null; strip.classList.remove('held'); }
   }
+  // ---------- τιμόνι (Πάντα Γκάζι!): πιάνεις οπουδήποτε αριστερά και σέρνεις· από εκεί που πάτησες μετράει η στροφή ----------
+  const drZone = $('#drZone'), drWheel = $('#drWheel');
+  let drId = null, dr0 = 0, drX = 0, drB = 0, drOn = false, drAir = false, drLast = 0, drTimer = null, drT = 0;
+  const drAt = (e) => (portrait.matches ? e.clientY : e.clientX), drR = () => (portrait.matches ? innerWidth : innerHeight) * 0.24;
+  function drSend(force) {
+    const now = performance.now();
+    if (!force && now - drLast < 33) { if (!drTimer) drTimer = setTimeout(() => { drTimer = null; drSend(true); }, 34); return; }
+    drLast = now; sendMsg({ type: 'joy', x: +(Math.sign(drX) * Math.abs(drX) ** 1.25).toFixed(3), y: 0, b: drB });
+  }
+  function drPut(x) { drX = x; drWheel.style.transform = `rotate(${x * 105}deg)`; $('#drBar').style.transform = `scaleX(${x})`; }
+  function drEnd(e) { if (drId === null || (e && e.pointerId !== drId)) return; drId = null; drZone.classList.remove('held'); drPut(0); drSend(true); }
+  drZone.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); if (drId !== null) return;
+    drId = e.pointerId; dr0 = drAt(e); drZone.classList.add('held'); try { drZone.setPointerCapture(e.pointerId); } catch (er) {}
+  });
+  drZone.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== drId) return;
+    const R = drR(), p = drAt(e); dr0 = Math.min(p + R, Math.max(p - R, dr0)); // στο τέρμα το κέντρο ακολουθεί το δάχτυλο
+    const x = (p - dr0) / R; if (Math.abs(x) > 0.98 && Math.abs(drX) <= 0.98) vibrate(8); drPut(x); drSend();
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => drZone.addEventListener(t, drEnd));
+  drZone.addEventListener('contextmenu', (e) => e.preventDefault());
+  [['#drDrift', 1], ['#drBrake', 2], ['#drTurbo', 0]].forEach(([sel, bit]) => {
+    const b = $(sel); let id = null;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); if (id !== null) return; id = e.pointerId; try { b.setPointerCapture(id); } catch (er) {}
+      b.classList.add('down'); if (!drOn) return;
+      if (!bit) { sendMsg({ type: 'dash' }); vibrate(drT ? 30 : 10); return; }
+      drB |= bit; drSend(true); if (bit === 1) { sendMsg({ type: 'jump' }); vibrate(drAir ? 25 : 12); }
+    });
+    const up = (e) => { if (e.pointerId !== id) return; id = null; b.classList.remove('down'); if (bit) { drB &= ~bit; drSend(true); } };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => b.addEventListener(t, up));
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  });
+  setInterval(() => { if (drOn && !$('#scrDrive').hidden) drSend(true); }, 250); // η τηλεόραση ξέρει ότι το κινητό είναι ακόμα εκεί
+  function driveUi(c) {
+    drOn = !!c.active; drAir = !!c.air; drT = c.turbo | 0;
+    $('#scrDrive').classList.toggle('off', !drOn);
+    $('#drMsg').textContent = c.label || ''; $('#drSub').textContent = c.sub || ''; $('#drScore').textContent = c.scoreText || '';
+    const d = $('#drDrift'), t = $('#drTurbo'), w = drAir ? 'ΤΟΥΜΠΑ' : 'ΝΤΡΙΦΤ';
+    if (d.textContent !== w) d.textContent = w; d.classList.toggle('air', drAir);
+    t.classList.toggle('empty', drOn && c.st === 'race' && !drT); t.classList.toggle('now', c.st === 'count');
+    [...t.querySelectorAll('.dr-dots i')].forEach((n, i) => n.classList.toggle('on', i < drT));
+  }
   function arrows(d, v) {
     stick.classList.toggle('l', d < 0); stick.classList.toggle('r', d > 0);
     stick.classList.toggle('u', v < 0); stick.classList.toggle('d', v > 0);
@@ -460,14 +664,44 @@
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => stick.addEventListener(t, stickEnd));
   stick.addEventListener('contextmenu', (e) => e.preventDefault());
   let dashReady = 0, dashCd = 1400;
+  // Σπρωξίματα: το κουμπί κρατιέται για δύναμη και ορμά όταν το αφήσεις (h:1 στο πάτημα, h:0 στο άφημα)
+  let dashHold = 0, dashId = null, dashTimers = [];
+  const dashCool = (ms) => { const b = $('#platShoot'); b.classList.add('cool'); clearTimeout(dashCool.t); dashCool.t = setTimeout(() => b.classList.remove('cool'), ms); };
+  function dashDrop() { // τέλος κρατήματος χωρίς να σταλεί κάτι
+    if (dashId === null) return false;
+    dashId = null; dashTimers.forEach(clearTimeout); dashTimers = [];
+    $('#platShoot').classList.remove('charge', 'full', 'down');
+    return true;
+  }
+  function dashDown(e) {
+    const b = $('#platShoot'), wait = Math.max(0, dashReady - performance.now());
+    dashDrop(); dashId = e.pointerId;
+    try { b.setPointerCapture(e.pointerId); } catch (er) {}
+    b.style.setProperty('--hold', dashHold + 'ms'); b.classList.add('down');
+    sendMsg({ type: 'dash', h: 1 }); vibrate(12);
+    dashTimers = [ // αν δεν έχει επανέλθει ακόμα, η δύναμη αρχίζει να μαζεύεται μόλις επανέλθει
+      setTimeout(() => { b.classList.remove('cool'); b.classList.add('charge'); }, wait),
+      setTimeout(() => { b.classList.add('full'); vibrate([30, 30, 30]); }, wait + dashHold),
+      setTimeout(() => { if (dashDrop()) { dashReady = performance.now() + dashCd; dashCool(dashCd); vibrate(40); } }, wait + 1700), // η τηλεόραση ορμά μόνη της
+    ];
+  }
+  function dashUp(e) {
+    if (e.pointerId !== dashId) return;
+    const went = $('#platShoot').classList.contains('charge');
+    dashDrop(); sendMsg({ type: 'dash', h: 0 });
+    if (went) { dashReady = performance.now() + dashCd; dashCool(dashCd); vibrate(35); }
+  }
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => $('#platShoot').addEventListener(t, dashUp));
   [['#platJump', 'jump', 15], ['#platShoot', 'dash', 25]].forEach(([sel, type, vib]) => {
     const b = $(sel);
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       if (gpMode !== 'plat') { // ένα κουμπί με χρόνο επαναφόρτισης (ΩΘΗΣΗ, ΒΟΜΒΑ, ΒΕΛΟΣ)
-        if ($('#scrPlat').classList.contains('off') || performance.now() < dashReady) return;
+        if ($('#scrPlat').classList.contains('off')) return;
+        if (gpMode === 'joy' && dashHold) return dashDown(e);
+        if (performance.now() < dashReady) return;
         dashReady = performance.now() + dashCd;
-        if (gpMode === 'joy') b.classList.add('cool'), setTimeout(() => b.classList.remove('cool'), dashCd);
+        if (gpMode === 'joy') dashCool(dashCd);
       }
       sendMsg({ type });
       b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
@@ -588,47 +822,27 @@
   // ---------- 4 απαντήσεις («Ποιος είναι;») ----------
   let choiceQ = null, choiceSent = null;
   // ---------- Ξερή: τα φύλλα του παίκτη ----------
-  const SYM = { S: '♠', H: '♥', D: '♦', C: '♣' };
   const rankOf = (c) => c.slice(0, -1), suitOf = (c) => c.slice(-1);
   let cc = null, cardSel = null, cardHandKey = '', cardSent = -1;
-  // θέσεις συμβόλων (x%, y%) όπως στα αληθινά τραπουλόχαρτα· κάτω από τη μέση γυρίζουν ανάποδα
-  const PIPS = {
-    2: [[50, 18], [50, 82]], 3: [[50, 18], [50, 50], [50, 82]],
-    4: [[32, 18], [68, 18], [32, 82], [68, 82]], 5: [[32, 18], [68, 18], [50, 50], [32, 82], [68, 82]],
-    6: [[32, 18], [68, 18], [32, 50], [68, 50], [32, 82], [68, 82]],
-    7: [[32, 18], [68, 18], [50, 34], [32, 50], [68, 50], [32, 82], [68, 82]],
-    8: [[32, 18], [68, 18], [50, 34], [32, 50], [68, 50], [50, 66], [32, 82], [68, 82]],
-    9: [[32, 18], [68, 18], [32, 39], [68, 39], [50, 50], [32, 61], [68, 61], [32, 82], [68, 82]],
-    10: [[32, 18], [68, 18], [50, 29], [32, 39], [68, 39], [32, 61], [68, 61], [50, 71], [32, 82], [68, 82]],
-  };
-  const FACE = { J: 'Βαλές', Q: 'Ντάμα', K: 'Ρήγας' };
-  function paintCard(el, c) {
-    if (isChroma()) return paintChroma(el, c);
-    el.removeAttribute('aria-label'); el.removeAttribute('role');
-    el.classList.remove('ck');
-    el.classList.toggle('red', !!c && 'HD'.includes(suitOf(c)));
+  // η ίδια ζωγραφική με την τηλεόραση (js/xeri-cards.js), σε καμβά μέσα στο φύλλο
+  function xcDraw(cv) {
+    const im = XeriCards.sprite(cv.dataset.k, 448);
+    cv.width = im.width; cv.height = im.height;
+    cv.getContext('2d').drawImage(im, 0, 0);
+  }
+  let xcArt = false;
+  function paintCard(el, c, col) {
+    if (isChroma()) return paintChroma(el, c, col);
+    if (!xcArt) { xcArt = true; XeriCards.load(() => document.querySelectorAll('.pc.xc canvas').forEach(xcDraw)); }
+    el.classList.remove('ck'); el.classList.add('xc');
     el.classList.toggle('empty', !c);
-    el.replaceChildren();
+    el.replaceChildren(); el.removeAttribute('aria-label');
     if (!c) return;
-    const r = rankOf(c), sy = SYM[suitOf(c)], face = !!FACE[r];
-    el.classList.toggle('face', face);
-    el.classList.toggle('ace', r === 'A');
-    const mk = (tag, cls, txt) => { const e = document.createElement(tag); e.className = cls; if (txt != null) e.textContent = txt; return e; };
-    const corner = (cls) => { const k = mk('i', 'cn ' + cls); k.append(mk('b', '', r), mk('s', '', sy)); return k; };
-    el.append(corner('tl'), corner('br'));
-    if (face) {
-      const f = mk('i', 'fc');
-      f.append(mk('s', 'fs', sy), mk('b', 'fr', r), mk('small', 'fn', FACE[r]), mk('s', 'fs dn', sy));
-      el.append(f);
-    } else if (r === 'A') {
-      el.append(mk('i', 'pip ace', sy));
-    } else {
-      (PIPS[r] || []).forEach(([x, y]) => {
-        const p = mk('i', 'pip' + (y > 50 ? ' dn' : ''), sy);
-        p.style.left = x + '%'; p.style.top = y + '%';
-        el.append(p);
-      });
-    }
+    if (el.id === 'cardsTop') el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', XeriCards.label(c));
+    const cv = document.createElement('canvas');
+    cv.setAttribute('aria-hidden', 'true'); cv.dataset.k = c;
+    xcDraw(cv); el.append(cv);
   }
   // ---------- Χρωμοφύλλα: χρωματιστά φύλλα (ίδια οθόνη με την Ξερή) ----------
   const CK = { R: '#ec3b43', Y: '#ffc21a', G: '#22b35e', B: '#2d7ff0' };
@@ -654,7 +868,7 @@
   let ckArt = false;
   function paintChroma(el, c, chosen) {
     if (!ckArt) { ckArt = true; ChromaCards.load(() => document.querySelectorAll('.pc.ck canvas').forEach(ckDraw)); }
-    el.classList.remove('red', 'face', 'ace');
+    el.classList.remove('xc');
     el.classList.add('ck');
     el.classList.toggle('empty', !c);
     el.replaceChildren(); el.removeAttribute('aria-label');
@@ -687,8 +901,8 @@
     cardSel = null; cardsUi();
   }
 
-  // ---------- Χρωμοφύλλα: χειρονομίες ----------
-  // Δεξιά-αριστερά ξεφυλλίζεις, προς τα πάνω πετάς το φύλλο, από την τράπουλα σέρνεις για να τραβήξεις. Τα κουμπιά κάνουν τα ίδια.
+  // ---------- χειρονομίες (Ξερή και Χρωμοφύλλα) ----------
+  // Δεξιά-αριστερά ξεφυλλίζεις, προς τα πάνω πετάς το φύλλο· στα Χρωμοφύλλα σέρνεις και από την τράπουλα για να τραβήξεις. Τα κουμπιά κάνουν τα ίδια.
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const xrIn = $('#scrCards .xr-in'), handEl = $('#hand'), deckEl = $('#scrCards .xr-deck'), pileEl = $('#scrCards .xr-pile');
   const uPx = () => xrIn.clientHeight / 100;
@@ -702,7 +916,7 @@
   function ckGhost(code, w, col) {
     const g = document.createElement('div');
     g.className = 'pc ck-fly' + (code ? '' : ' back'); g.style.width = w + 'px'; g.setAttribute('aria-hidden', 'true');
-    if (code) { paintChroma(g, code, col); g.removeAttribute('aria-label'); }
+    if (code) { paintCard(g, code, col); g.removeAttribute('aria-label'); }
     xrIn.append(g);
     return g;
   }
@@ -732,7 +946,7 @@
     return g;
   }
   handEl.addEventListener('pointerdown', (e) => {
-    if (!isChroma() || ck1) return;
+    if (!cc || ck1) return;
     const b = e.target.closest('.pc');
     ck1 = { id: e.pointerId, p0: ckPt(e.clientX, e.clientY), t0: performance.now(), el: null, b, mode: '' };
   });
@@ -763,7 +977,7 @@
       if (!g.el.isConnected) return void ckGestEnd();
       const on = cardsCanPlay(), k = on ? 1 : 0.3, ly = Math.min(0, p.y - g.from.y), far = -ly > ckLift();
       g.el.style.transform = `translate(${(p.x - g.from.x) * k}px, ${ly * k}px) scale(1.12)`;
-      if (on && far !== g.far) { g.far = far; if (far) vibrate(12); const ok = ckOk(g.el.dataset.c); pileEl.classList.toggle('dragok', far && ok); pileEl.classList.toggle('dragno', far && !ok); }
+      if (on && far !== g.far) { g.far = far; if (far) vibrate(12); const ok = !isChroma() || ckOk(g.el.dataset.c); pileEl.classList.toggle('dragok', far && ok); pileEl.classList.toggle('dragno', far && !ok); }
     }
     if (g.mode === 'deck') {
       g.ghost.style.transform = ckAt(p, 6, 1.15);
@@ -778,12 +992,12 @@
   function ckUp(e) {
     if (!ck1 || e.pointerId !== ck1.id) return;
     const live = ck1, p = ckPt(e.clientX, e.clientY);
-    if (e.type !== 'pointerup' || !isChroma()) return void ckGestEnd();
+    if (e.type !== 'pointerup') return void ckGestEnd();
     if (live.mode === 'lift' && live.el.isConnected) {
       const up = live.from.y - p.y, quick = up > uPx() * 9 && performance.now() - live.t0 < 260;
       if (up > ckLift() || quick) {
         // το φύλλο φεύγει από εκεί που το άφησε το δάχτυλο: πρώτα παίζεται, μετά καθαρίζει η χειρονομία
-        if (cardsCanPlay()) { cardSel = live.el.dataset.c; ckAct('throw'); } else { vibrate(30); cardHint(ckTurnMsg()); }
+        if (cardsCanPlay()) { cardSel = live.el.dataset.c; cardAct('throw'); } else { vibrate(30); cardHint(ckTurnMsg()); }
       }
     } else if (live.mode === 'deck' && live.far) ckAct('take');
     ckGestEnd();
@@ -806,7 +1020,7 @@
   // ατάκες όσο περιμένεις, και «ΠΙΑΣ' ΤΟΝ!» όταν κάποιος ξέχασε το «ΤΕΛΕΥΤΑΙΟ!»
   let sayKey = '', sayT = 0, swapT = 0;
   function ckSocial(c, ck) {
-    const say = ck && c.say && c.say.length ? c.say : null, box = $('#ckSay');
+    const say = c.say && c.say.length ? c.say : null, box = $('#ckSay');
     if (box.hidden !== !say) { swapT = performance.now(); box.hidden = !say; $('#btnThrow').hidden = $('#btnTake').hidden = !!say; }
     const key = say ? say.join('|') : sayKey;
     if (key !== sayKey) {
@@ -852,7 +1066,7 @@
   }
   document.querySelectorAll('#ckPick [data-col]').forEach((b) => b.addEventListener('click', () => ckPick(b.dataset.col)));
   $('#ckPickNo').addEventListener('click', () => { ckPending = null; $('#ckPick').hidden = true; });
-  window.addEventListener('resize', () => { if (isChroma() && !$('#scrCards').hidden) setTimeout(() => renderCards(cc), 60); });
+  window.addEventListener('resize', () => { if (cc && !$('#scrCards').hidden) setTimeout(() => renderCards(cc), 60); });
   $('#scrCards .xr-deck').addEventListener('click', () => { if (isChroma() && !cc.drew && !ckGest()) ckAct('take'); });
   $('#btnLast').addEventListener('click', () => {
     if (!cc || !cc.last || ckLastSent) return;
@@ -874,9 +1088,10 @@
     cc = c;
     const ck = isChroma();
     if (wasCk !== ck) { cardHandKey = ''; $('#cardsTop').dataset.c = '-'; }
-    $('#scrCards').classList.toggle('ck', ck);
-    $('#btnThrow').innerHTML = ck ? CKI.play + 'ΠΑΙΞΕ' : '<i>🃏</i>ΠΕΤΑ';
-    $('#btnTake').innerHTML = ck ? (c.drew ? CKI.pass + 'ΠΑΣΟ' : CKI.draw + 'ΤΡΑΒΑ') : '<i>✋</i>ΠΑΡΕ ΤΑ';
+    $('#btnThrow').hidden = $('#btnTake').hidden = !$('#ckSay').hidden;
+    $('#scrCards').classList.toggle('ck', ck); $('#scrCards').classList.toggle('xe', !ck);
+    $('#btnThrow').innerHTML = ck ? CKI.play + 'ΠΑΙΞΕ' : CKI.play + 'ΠΕΤΑ';
+    $('#btnTake').innerHTML = ck ? (c.drew ? CKI.pass + 'ΠΑΣΟ' : CKI.draw + 'ΤΡΑΒΑ') : CKI.draw + 'ΠΑΡΕ ΤΑ';
     $('#btnTake').classList.toggle('pass', ck && !!c.drew);
     if (!c.last || c.called) ckLastSent = !!c.called;
     $('#btnLast').hidden = !(ck && c.last && !ckLastSent);
@@ -896,8 +1111,7 @@
         b.type = 'button'; b.className = 'pc'; b.dataset.c = code;
         paintCard(b, code);
         b.addEventListener('click', () => {
-          if (isChroma() ? ckGest() : false) return;
-          if (!isChroma() && !cardsCanPlay()) { cardHint(cc && cc.turn ? `Παίζει: ${cc.turn.name}` : 'Περίμενε…'); return; }
+          if (ckGest()) return;
           cardSel = cardSel === code ? null : code; vibrate(10); cardsUi();
         });
         return b;
@@ -905,24 +1119,25 @@
     }
     $('#hand').dataset.n = c.hand.length;
     const kids = [...$('#hand').children], mid = (kids.length - 1) / 2;
-    const step = ck ? Math.min(5, 36 / Math.max(1, kids.length)) : 5, yk = ck ? Math.min(1.6, 30 / Math.max(1, kids.length * kids.length)) : 1.6;
+    const step = Math.min(5, 36 / Math.max(1, kids.length)), yk = Math.min(1.6, 30 / Math.max(1, kids.length * kids.length));
     let ov = '';
-    if (ck && kids.length > 1) {
+    if (kids.length > 1) {
       const hw = $('#hand').clientWidth, cw = kids[0].offsetWidth || 1;
       ov = Math.min(-cw * 0.32, (hw * 0.8 - cw) / (kids.length - 1) - cw) + 'px';
     }
-    kids.forEach((b, i) => { const d = i - mid; b.style.setProperty('--a', (d * step) + 'deg'); b.style.setProperty('--y', (d * d * yk) + '%'); b.style.zIndex = i + 1; b.style.marginLeft = i && ov ? ov : ''; b.classList.toggle('ok', ck && !!c.active && ckOk(b.dataset.c)); });
-    if (ck && dealt) ckDeal(kids, oldHand);
+    kids.forEach((b, i) => { const d = i - mid; b.style.setProperty('--a', (d * step) + 'deg'); b.style.setProperty('--y', (d * d * yk) + '%'); b.style.zIndex = i + 1; b.style.marginLeft = i && ov ? ov : ''; b.classList.toggle('ok', !!c.active && (ck ? ckOk(b.dataset.c) : cardTakes(b.dataset.c))); });
+    if (dealt) ckDeal(kids, oldHand);
     const topEl = $('#cardsTop');
     if (topEl.dataset.c !== (c.top || '')) {
-      topEl.dataset.c = c.top || ''; if (ck) paintChroma(topEl, c.top, c.col); else paintCard(topEl, c.top);
+      topEl.dataset.c = c.top || ''; paintCard(topEl, c.top, c.col);
       topEl.style.animation = 'none'; void topEl.offsetWidth; topEl.style.animation = '';
     }
     if (!ck) $('#cardsPileN').textContent = c.pileN ? `${c.pileN} ${c.pileN === 1 ? 'φύλλο' : 'φύλλα'}` : 'άδειο';
     $('#scrCards').dataset.pile = Math.min(c.pileN || 0, 3);
     $('#scrCards').dataset.deck = c.deckN > 12 ? 3 : c.deckN > 0 ? (c.deckN > 6 ? 2 : 1) : 0;
     $('#cardsDeckN').textContent = c.deckN ? `${c.deckN} φύλλα` : 'τελείωσε';
-    $('#cardsScore').textContent = c.scoreText || '';
+    $('#cardsScore').textContent = c.pts === undefined ? c.scoreText || '' : `${c.pts} ${c.pts === 1 ? 'πόντος' : 'πόντοι'} · ${c.won} ${c.won === 1 ? 'φύλλο' : 'φύλλα'}`;
+    xeriWon(c); cardClock(c);
     $('#cardsMsg').textContent = c.label || '';
     $('#cardsMsg').style.color = c.active ? '#ffe27a' : c.turn ? c.turn.color : '';
     $('#cardsSub').textContent = c.sub || '';
@@ -937,9 +1152,10 @@
       $('#btnThrow').classList.toggle('ready', !!(on && cardSel && ckOk(cardSel)));
       $('#btnTake').classList.toggle('ready', !!(on && (cc.drew ? !cardSel : !any)));
     } else {
-    const t = cardTakes(cardSel);
-    $('#btnThrow').classList.toggle('ready', !!(on && cardSel && !t));
-    $('#btnTake').classList.toggle('ready', !!(on && cardSel && t));
+      // Ξερή: ένα κουμπί τη φορά, αυτό που ταιριάζει στο φύλλο που διάλεξες
+      const t = cardTakes(cardSel), say = !$('#ckSay').hidden;
+      $('#btnThrow').hidden = say || t; $('#btnTake').hidden = say || !t;
+      $('#btnThrow').classList.toggle('ready', !!(on && cardSel)); $('#btnTake').classList.toggle('ready', !!on);
     }
     $('#btnThrow').classList.toggle('off', !on);
     $('#btnTake').classList.toggle('off', !on);
@@ -947,20 +1163,45 @@
   function cardAct(act) {
     if (isChroma()) return ckAct(act);
     if (!cardsCanPlay()) return cardHint(cc && cc.turn ? `Παίζει: ${cc.turn.name}` : 'Περίμενε…');
-    if (!cardSel) { vibrate(30); return cardHint('Διάλεξε πρώτα ένα φύλλο από τη βεντάλια'); }
-    const t = cardTakes(cardSel);
-    if (act === 'throw' && t) { vibrate([30, 40, 30]); return cardHint('Με αυτό το φύλλο τα παίρνεις! Πάτα «ΠΑΡΕ ΤΑ» ✋'); }
-    if (act === 'take' && !t) {
-      vibrate([30, 40, 30]);
-      return cardHint(cc.top ? 'Αυτό το φύλλο δεν τα παίρνει. Πάτα «ΠΕΤΑ» 🃏' : 'Το τραπέζι είναι άδειο. Πάτα «ΠΕΤΑ» 🃏');
-    }
-    sendMsg({ type: 'card', c: cardSel, act });
-    cardSent = cc.tid; vibrate(act === 'take' ? [40, 30, 60] : 25);
-    const el = [...$('#hand').children].find((b) => b.dataset.c === cardSel);
-    if (el) el.classList.add('gone');
+    if (!cardSel) { vibrate(30); return cardHint('Διάλεξε πρώτα ένα φύλλο'); }
+    const code = cardSel, t = cardTakes(code);
+    sendMsg({ type: 'card', c: code, act: t ? 'take' : 'throw' });
+    cardSent = cc.tid; vibrate(t ? [40, 30, 60] : 25);
+    const el = [...$('#hand').children].find((b) => b.dataset.c === code);
+    if (el) { ckFly(el, code); el.classList.add('gone'); }
     cardSel = null; cardsUi();
   }
-  const swapped = () => isChroma() && performance.now() - swapT < 450;  // μόλις πήραν τη θέση που είχαν οι ατάκες
+
+  // Ξερή: τα φύλλα που μάζεψες πετούν στο σκορ σου· κάθε ξερή γεμίζει την οθόνη
+  let xWon = -1, xXeri = 0;   // -1: μόλις άνοιξε η σελίδα, δεν γιορτάζουμε παλιά
+  function xeriWon(c) {
+    const won = c.won || 0, more = xWon < 0 ? 0 : won - xWon, x = xWon >= 0 && (c.xeri || 0) > xXeri;
+    xWon = won; xXeri = c.xeri || 0;
+    if (x) {
+      const b = $('#xrBoom'); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
+      setTimeout(() => b.classList.remove('on'), 2000);
+    }
+    if (more <= 0 || c.pts === undefined || calm.matches) return;
+    const a = ckMid(pileEl), d = ckMid($('#cardsScore')), n = Math.min(more, 7), w = pileEl.offsetWidth;
+    for (let i = 0; i < n; i++) {
+      const g = ckGhost(null, w);
+      g.animate([{ transform: ckAt(a, i * 9 - 20, 1), opacity: 1 }, { transform: ckAt({ x: (a.x + d.x) / 2, y: (a.y + d.y) / 2 + uPx() * 12 }, 120, 0.8), offset: 0.55 }, { transform: ckAt(d, 330, 0.2), opacity: 0.6 }],
+        { duration: 520, delay: i * 55, easing: 'cubic-bezier(.4,.1,.5,1)', fill: 'both' }).onfinish = () => g.remove();
+    }
+    $('#cardsScore').animate([{}, { transform: 'scale(1.22)', background: '#8a5a12' }, {}], { duration: 420, delay: 420 + n * 55 });
+  }
+  // χρόνος που μένει στη σειρά σου
+  let clockTid = -1;
+  function cardClock(c) {
+    const k = $('#cardsTime'), on = !!(c.active && c.left && c.limit);
+    k.hidden = !on;
+    if (!on) { clockTid = -1; return; }
+    if (clockTid === c.tid) return;
+    clockTid = c.tid;
+    k.firstElementChild.getAnimations().forEach((q) => q.cancel());
+    k.firstElementChild.animate([{ transform: `scaleX(${c.left / c.limit})` }, { transform: 'scaleX(0)' }], { duration: c.left * 1000, fill: 'forwards' });
+  }
+  const swapped = () => performance.now() - swapT < 450;  // μόλις πήραν τη θέση που είχαν οι ατάκες
   $('#btnThrow').addEventListener('click', () => swapped() || cardAct('throw'));
   $('#btnTake').addEventListener('click', () => swapped() || cardAct('take'));
 

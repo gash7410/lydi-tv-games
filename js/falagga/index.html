@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="el"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Κρυφή Φάλαγγα</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script></head>
+<body>
+<div id="stage"><canvas id="c"></canvas><div id="vig"></div></div>
+<div id="hud" hidden>
+  <div id="banner" role="status"></div>
+  <div class="side me"><div class="med"><img id="pMe" alt=""><b id="nMe"></b></div><div id="lost" class="taken"></div></div>
+  <div class="side foe"><div class="med"><img id="pFoe" alt=""><b id="nFoe"></b></div><div id="taken" class="taken"></div></div>
+</div>
+<div id="duel" hidden><div class="ray"></div>
+  <div class="ft l"><img class="u" alt=""><img class="k" alt=""><b></b><span></span></div>
+  <div class="ft r"><img class="u" alt=""><img class="k" alt=""><b></b><span></span></div>
+  <div class="boom"></div><div id="verdict"></div></div>
+<section id="title" hidden><div class="box"><h1>Κρυφή Φάλαγγα</h1><p class="sub">Σπάρτη εναντίον Αθήνας</p><p class="ask">Διάλεξε τον στρατό σου στο κινητό</p></div>
+  <small class="cr">Μουσική: Scott Buckley, scottbuckley.com.au, CC BY 4.0</small></section>
+<div id="load">Φορτώνει…</div>
+<script type="module" src="js/main.js"></script></body></html>

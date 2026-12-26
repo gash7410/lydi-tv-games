@@ -54,6 +54,9 @@
       this.lw = Math.max(2, this.H * 0.0042);
     }
 
+    // χάθηκε το κινητό του: έκλεισε, κλείδωσε ή έμεινε χωρίς Wi‑Fi
+    gone(p) { return !p.bot && !(p.p && p.p.connected && !p.p.away); }
+
     // ---------- κύκλος ζωής ----------
     begin(parts) {
       this.parts = parts;

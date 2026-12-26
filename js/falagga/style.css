@@ -1,0 +1,48 @@
+@font-face{font-family:'Alegreya';font-weight:700;font-display:swap;src:url(fonts/alegreya-greek-700-normal.woff2) format('woff2');unicode-range:U+0370-03FF}
+@font-face{font-family:'Alegreya';font-weight:700;font-display:swap;src:url(fonts/alegreya-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Alegreya';font-weight:800;font-display:swap;src:url(fonts/alegreya-greek-800-normal.woff2) format('woff2');unicode-range:U+0370-03FF}
+@font-face{font-family:'Alegreya';font-weight:800;font-display:swap;src:url(fonts/alegreya-latin-800-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Alegreya Sans';font-weight:500;font-display:swap;src:url(fonts/alegreya-sans-greek-500-normal.woff2) format('woff2');unicode-range:U+0370-03FF}
+@font-face{font-family:'Alegreya Sans';font-weight:500;font-display:swap;src:url(fonts/alegreya-sans-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Alegreya Sans';font-weight:700;font-display:swap;src:url(fonts/alegreya-sans-greek-700-normal.woff2) format('woff2');unicode-range:U+0370-03FF}
+@font-face{font-family:'Alegreya Sans';font-weight:700;font-display:swap;src:url(fonts/alegreya-sans-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:'Alegreya Sans';font-weight:800;font-display:swap;src:url(fonts/alegreya-sans-greek-800-normal.woff2) format('woff2');unicode-range:U+0370-03FF}
+@font-face{font-family:'Alegreya Sans';font-weight:800;font-display:swap;src:url(fonts/alegreya-sans-latin-800-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+
+/* Όλα σε vh: η τηλεόραση μπορεί να δίνει 960×540 ή 1920×1080. */
+:root{--gold:#d9ab5b;--gold2:#f6dc9f;--bone:#f4e9d3}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1410;color:var(--bone);font:500 2.6vh/1.35 'Alegreya Sans',sans-serif;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+#stage,#c,#vig,#hud,#duel,#title,#load{position:fixed;inset:0}
+#c{width:100%;height:100%;display:block}
+#vig{background:radial-gradient(ellipse at 50% 55%,transparent 60%,#1b0f0a99)}
+#banner{position:absolute;top:2vh;left:50%;transform:translateX(-50%);max-width:58vw;padding:.7vh 3vh 1.1vh;border-radius:.9vh;background:#1f1510ee;border:.2vh solid var(--gold);font:700 3.5vh/1.2 'Alegreya',serif;text-align:center}
+#banner.foe{background:#5b1a1eee}#banner.foe.f1{background:#1d3572ee}
+#banner b{color:var(--gold2);margin-right:1.2vh}
+.side{position:absolute;top:12vh;width:17vh;display:flex;flex-direction:column;align-items:center;gap:1.2vh}.side.me{left:1.6vw}.side.foe{right:1.6vw}
+.med{position:relative;width:16vh;aspect-ratio:403/412}
+.med img{position:absolute;left:16.5%;top:16.6%;width:67%;z-index:1;aspect-ratio:1;border-radius:50%;background:#33241a;object-fit:cover}
+.med::after{content:'';position:absolute;inset:0;background:url(assets/laurel.webp) center/100% 100%}
+.on .med::before{content:'';position:absolute;inset:2%;border-radius:50%;box-shadow:0 0 3vh .8vh #ffcf70}
+.med b{position:absolute;bottom:2%;left:50%;transform:translateX(-50%);z-index:1;background:#2a190b;border:.25vh solid var(--gold);border-radius:3vh;padding:0 1.7vh .2vh;font:800 3.1vh/1.3 'Alegreya',serif}
+.taken{display:flex;flex-wrap:wrap;gap:.6vh;justify-content:center}
+.taken div{position:relative;width:7.4vh;height:7.4vh;border-radius:.8vh;background:#1f1510e0;border:.15vh solid #8d6b3a}
+.taken img{width:100%;height:100%;object-fit:contain}.taken i{position:absolute;right:-.4vh;bottom:-.6vh;font:800 2.3vh/1.2 'Alegreya Sans';background:var(--gold);color:#2a190b;border-radius:2vh;padding:0 .8vh}
+#title{background:url(assets/title.webp) center/cover;display:flex;align-items:center;justify-content:center;text-align:center}
+.box{padding:5vh 9vh;background:radial-gradient(ellipse,#1b0f0ad9 25%,#1b0f0a00 72%)}
+h1{margin:0;font:800 13vh/1 'Alegreya',serif;color:#ffe6ae;text-shadow:0 .4vh 0 #5b3411,0 1.4vh 4vh #000}
+.sub{margin:1.2vh 0 4vh;font:700 4vh 'Alegreya',serif;text-shadow:0 .3vh 1.2vh #000}
+.ask{display:inline-block;margin:0;padding:1.2vh 3.4vh 1.6vh;border-radius:1vh;background:linear-gradient(#f0cd85,#bb8437);color:#2a190b;font:800 3.6vh/1.2 'Alegreya',serif}
+.cr{position:absolute;left:2vw;bottom:2vh;font-size:2.2vh;text-shadow:0 .1vh .6vh #000}
+#load{background:#1b1410;display:grid;place-items:center;font:700 4.4vh 'Alegreya',serif;z-index:20;transition:opacity .4s}
+#duel{z-index:4;overflow:hidden;background:#120a07e0}
+.ray{position:absolute;inset:-40%;background:repeating-conic-gradient(#ffcf7a14 0 6deg,transparent 6deg 15deg)}
+.ft{position:absolute;bottom:14%;width:62vh;aspect-ratio:418/470}.ft.l{left:calc(50% - 62vh)}.ft.r{left:50%}
+.ft img{position:absolute;inset:0;width:100%;height:100%}.ft .flip{scale:-1 1}
+.ft b{position:absolute;left:50%;bottom:-3%;translate:-50% 0;min-width:9vh;height:9vh;border-radius:50%;background:#2a190b;border:.4vh solid var(--gold);display:grid;place-items:center;font:800 5.4vh 'Alegreya';color:#ffe6ae}
+.ft span{position:absolute;left:0;right:0;bottom:-14%;text-align:center;font:700 4vh 'Alegreya';text-shadow:0 .2vh 1vh #000}
+.boom{position:absolute;left:50%;top:48%;width:70vh;height:70vh;margin:-35vh;border-radius:50%;background:radial-gradient(#fff,#ffd980 18%,#ff8a2c80 36%,transparent 65%);opacity:0}
+.shard{position:absolute;border-radius:2px 60% 4px 50%}
+#verdict{position:absolute;top:9%;left:0;right:0;text-align:center;font:800 8vh/1.1 'Alegreya',serif;color:#ffe6ae;text-shadow:0 .4vh 0 #5b3411,0 1vh 3.4vh #000;opacity:0}
+@media (prefers-reduced-motion:reduce){.ray{display:none}}

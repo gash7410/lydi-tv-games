@@ -123,7 +123,7 @@ h1 span { display: block; color: #ff4d5e; font-size: .72em; margin-top: .6vh; }
 .pl .lf { font-size: 1.7vh; color: #c9c2e6; }
 
 /* Ποτηράκια: οι κάρτες πάνε στα πλάγια, για να μην κρύβουν το τραπέζι και το μπαλάκι */
-#hud.cups #banner { top: 2.2vh; font: 800 4vh/1.2 'Noto Sans', sans-serif; color: #fff; text-shadow: none; background: rgba(16,6,26,.86); border: .4vh solid var(--c); border-radius: 99px; padding: .7vh 3.4vh; }
+#hud.cups #banner, #hud[data-game="sumo"] #banner { top: 2.2vh; font: 800 4vh/1.2 'Noto Sans', sans-serif; color: #fff; text-shadow: none; background: rgba(16,6,26,.86); border: .4vh solid var(--c); border-radius: 99px; padding: .7vh 3.4vh; }
 #hud.cups #playersBar { top: 27vh; bottom: 5vh; padding: 0 3vw; display: grid; grid-template-columns: 17.5vw 17.5vw; grid-auto-rows: min-content; justify-content: space-between; align-content: end; gap: 2.4vh 0; }
 #hud.cups .pl { min-width: 0; padding: 1.4vh 1.8vh 1.6vh; background: rgba(16,6,26,.82); position: relative; }
 #hud.cups .pl.cur { background: rgba(16,6,26,.92); transform: none; }

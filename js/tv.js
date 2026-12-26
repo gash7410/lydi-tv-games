@@ -18,6 +18,15 @@
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
   }
+  function noise(dur, f1, f2, vol, delay = 0) {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + delay, n = Math.round(a.sampleRate * dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = b; f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(f1, t); f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.02, dur / 4) + (dur > 1 ? dur / 2 : 0)); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f).connect(g).connect(a.destination); s.start(t);
+  }
   const SFX = {
     throw: () => tone(500, 0.18, 'triangle', 0.12, 1400),
     bounce: () => tone(950, 0.06, 'sine', 0.25),
@@ -58,6 +67,13 @@
     bub1: () => { tone(1100, 0.1, 'sine', 0.26, 2400); tone(2600, 0.05, 'triangle', 0.1, 900, 0.03); },
     bub2: () => { tone(620, 0.13, 'sine', 0.3, 1700); tone(1900, 0.06, 'triangle', 0.1, 600, 0.04); },
     bub3: () => { tone(300, 0.18, 'sine', 0.36, 1000); tone(1300, 0.08, 'triangle', 0.12, 380, 0.05); },
+    // Σπρωξίματα: θόρυβος με φίλτρο (πηλός, νερό, κύμα)
+    thud: () => { noise(0.22, 420, 90, 0.7); tone(110, 0.2, 'sine', 0.35, 45); },
+    crack: () => { noise(0.07, 2600, 900, 0.3); noise(0.12, 1500, 400, 0.25, 0.09); },
+    slip: () => tone(420, 0.45, 'sine', 0.16, 1500),
+    charge: () => tone(140, 0.8, 'triangle', 0.07, 420),
+    spray: () => noise(0.35, 1400, 3200, 0.22),
+    wave: () => noise(1.7, 260, 1100, 0.4),
     splash: () => { tone(500, 0.4, 'sine', 0.2, 80); tone(1500, 0.25, 'triangle', 0.05, 300, 0.05); },
   };
   addEventListener('keydown', audio, { once: true });
@@ -225,7 +241,12 @@
     const now = performance.now(), slept = now - lastTick > 4000; // αν «κοιμήθηκε» η ίδια η TV, μη ρίξεις το φταίξιμο στα κινητά
     lastTick = now;
     if (slept) return S.players.forEach((p) => { if (p.seen) p.seen = now; });
-    if (S.phase !== 'play' || mini) return;
+    if (S.phase !== 'play') return;
+    if (mini) { // τα παιχνίδια με σειρά παίζουν μόνα τους για όποιον χάθηκε, αντί να τον περιμένουν
+      const lost = S.players.filter((q) => here(q) && q.seen && now - q.seen >= AWAY_MS);
+      if (lost.length) { lost.forEach((q) => { q.away = true; }); renderAll(); broadcast(); }
+      return;
+    }
     const p = S.players[S.turn];
     if (!p || !here(p) || !p.seen || now - p.seen < AWAY_MS || game.state !== 'aiming') return;
     p.away = true; nextTurn(); renderAll();
@@ -284,7 +305,7 @@
     game.paused = false; $('#stage').hidden = false; $('#playersBar').hidden = false;
     S.players.forEach((p) => { p.cups = CupsGame.rack(S.cupsPerRack); p.throws = 0; p.made = 0; p.run = 0; p.blow = true; p.blowLock = 0; });
     S.phase = 'play'; S.turn = 0; S.winner = null;
-    $('#lobby').hidden = true; $('#over').hidden = true; $('#hud').hidden = false; $('#hud').classList.add('cups');
+    $('#lobby').hidden = true; $('#over').hidden = true; $('#hud').hidden = false; $('#hud').classList.add('cups'); $('#hud').dataset.game = S.game;
     beginTurn();
   }
 
@@ -335,7 +356,7 @@
     try { window.TVDBG && TVDBG.mark('ξεκινά παιχνίδι ' + S.game + ' με ' + parts.length + ' παίκτες'); } catch (e) {}
     mini = minis[S.game];
     game.freeze(); game.paused = true; $('#stage').hidden = true;
-    $('#lobby').hidden = true; $('#over').hidden = true; $('#hud').hidden = false; $('#hud').classList.remove('cups'); $('#playersBar').hidden = true;
+    $('#lobby').hidden = true; $('#over').hidden = true; $('#hud').hidden = false; $('#hud').classList.remove('cups'); $('#hud').dataset.game = S.game; $('#playersBar').hidden = true;
     mini.begin(parts);
     broadcast();
   }
@@ -510,6 +531,8 @@
 
   // ---------- επιλογή παιχνιδιού ----------
   const ICONS = {
+    pandagazi: '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="8" fill="#ff8a2e"/><path d="M10 8v44" stroke="#1c1a2b" stroke-width="4" stroke-linecap="round"/><path d="M12 9h42v26H12z" fill="#fff" stroke="#1c1a2b" stroke-width="3" stroke-linejoin="round"/><path d="M13.500 10.500h10v8h-10zM33.500 10.500h10v8h-10zM23.500 18.500h10v8h-10zM43.500 18.500h9v8h-9zM13.500 26.500h10v7h-10zM33.500 26.500h10v7h-10z" fill="#1c1a2b"/></svg>',
+    falagga: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#c8352b" stroke="#1c1a2b" stroke-width="3"/><circle cx="32" cy="32" r="21" fill="none" stroke="#f0c25a" stroke-width="3"/><path d="M20 46l12-29 12 29" fill="none" stroke="#f0c25a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></svg>',
     karaoke: '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="8" fill="#2a0b4d"/><path d="M8 0l10 64H2zM56 0l6 64H46z" fill="#ff5ac8" opacity=".35"/><circle cx="32" cy="52" r="3" fill="#ffc93d"/><g stroke="#1c1a2b" stroke-width="3" stroke-linejoin="round"><rect x="23" y="8" width="18" height="28" rx="9" fill="#d9d2ff"/><path d="M27 36h10l-2 20h-6z" fill="#ff5ac8"/></g><g stroke="#1c1a2b" stroke-width="1.5" fill="none" opacity=".6"><path d="M24 16h16M24 21h16M24 26h16"/></g><path d="M47 14q4 6 0 12M51 10q7 10 0 20" fill="none" stroke="#ffc93d" stroke-width="3" stroke-linecap="round"/></svg>',
     cups: '<svg viewBox="0 0 64 64"><path d="M14 18h36l-6 38H20z" fill="#f0544f" stroke="#1c1a2b" stroke-width="3" stroke-linejoin="round"/><ellipse cx="32" cy="18" rx="18" ry="5" fill="#fff" stroke="#1c1a2b" stroke-width="3"/><circle cx="46" cy="9" r="6" fill="#fff" stroke="#1c1a2b" stroke-width="3"/></svg>',
     star: '<svg viewBox="0 0 64 64"><path d="M32 5l7.6 16.6 18 2-13.4 12.3 3.7 17.8L32 44.6 16.1 53.7l3.7-17.8L6.4 23.6l18-2z" fill="#ffc93d" stroke="#1c1a2b" stroke-width="3" stroke-linejoin="round"/><ellipse cx="27" cy="32" rx="2" ry="3" fill="#1c1a2b"/><ellipse cx="37" cy="32" rx="2" ry="3" fill="#1c1a2b"/></svg>',

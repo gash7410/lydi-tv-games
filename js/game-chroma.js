@@ -151,7 +151,7 @@
     }
 
     armTimer() {
-      const p = this.parts[this.cur], id = this.tid, gone = !p.bot && !(p.p && p.p.connected);
+      const p = this.parts[this.cur], id = this.tid, gone = this.gone(p);
       if (p.bot || gone) this.after(p.bot ? U.rand(1.1, 2) : 1.2, () => this.tid === id && this.auto(p));
       else this.after(TURN_SEC, () => this.tid === id && this.auto(p));
     }
@@ -239,7 +239,7 @@
           this.phase = 'turn'; this.drew = c; this.tid++;
           this.fx(p, 'Το φύλλο κάνει! Παίξ\' το ή πάτα «ΠΑΣΟ»', [30, 30, 30]);
           this.changed();
-          const id = this.tid, gone = !p.bot && !(p.p && p.p.connected);
+          const id = this.tid, gone = this.gone(p);
           this.after(p.bot || gone ? U.rand(0.7, 1.2) : 25, () => this.tid === id && this.auto(p));
         } else this.after(0.35, () => { p.status = 'πάσο'; this.next(0); });
       });
@@ -634,7 +634,7 @@
         U.rr(x, X, Y, g.w, g.h, vh * 1.8);
         x.fillStyle = 'rgba(30,4,26,.95)'; x.fill();
         x.lineWidth = vh * (on ? 0.7 : 0.3); x.strokeStyle = on ? c : 'rgba(222,170,92,.55)'; x.stroke();
-        const name = p.name + (p.bot ? ' 🤖' : '') + (p.p && !p.p.connected ? ' (εκτός)' : '');
+        const name = p.name + (p.bot ? ' 🤖' : '') + (this.gone(p) ? ' (εκτός)' : '');
         x.beginPath(); x.arc(X + vh * 3, Y + vh * 3.6, vh * 1.1, 0, 7); x.fillStyle = c; x.fill();
         x.font = this.font(vh * 2.9); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = '#fff';
         let nm = name; while (x.measureText(nm).width > g.w - vh * 7 && nm.length > 2) nm = nm.slice(0, -2) + '…';

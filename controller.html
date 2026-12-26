@@ -69,9 +69,13 @@
 <section id="scrTap" class="scr play-scr" hidden>
   <div class="pad-info"><b class="pName"></b><span class="pScore"></span></div>
   <div class="tap-wrap">
-    <button id="tapBtn" class="tap-btn" type="button"><span id="tapLabel">ΠΑΤΑ!</span></button>
+    <button id="tapBtn" class="tap-btn" type="button"><span id="tapLabel">ΠΑΤΑ!</span><small id="tapPts" hidden></small></button>
   </div>
-  <p id="tapSub" class="play-sub"></p>
+  <p id="tapSub" class="play-sub" aria-live="polite"></p>
+  <div id="starBar" class="star-bar" hidden>
+    <button id="starBet" class="star-bet" type="button" aria-pressed="false"><b>×2</b><span id="starBetTxt"></span></button>
+    <p id="starBest"></p>
+  </div>
 </section>
 
 <section id="scrRun" class="scr play-scr" hidden>
@@ -82,6 +86,20 @@
     <button id="jumpBtn" class="run-btn jump" type="button">ΑΛΜΑ<small>πριν το εμπόδιο</small></button>
   </div>
   <p id="runSub" class="play-sub"></p>
+</section>
+
+<section id="scrLj" class="scr play-scr lj" hidden>
+  <div class="lj-top"><button class="exit-btn" type="button" aria-label="Έξοδος" hidden><svg viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Έξοδος</span></button><b class="pName"></b><span id="ljPlace"></span></div>
+  <div class="lj-info"><p id="ljMsg" role="status"></p><p id="ljSub"></p><ol id="ljTries" aria-label="Οι προσπάθειές σου"></ol></div>
+  <div class="lj-pad">
+    <button id="ljJump" class="lj-jump" type="button">
+      <svg viewBox="0 0 220 118" aria-hidden="true"><g fill="none" stroke-width="15"><path d="M138.5 90.6A100 100 0 0 0 74.2 14.0" class="lj-arc"/><path id="ljZone" class="lj-zone" d="M116.6 43.7A100 100 0 0 0 104.3 31.4"/></g><g id="ljNeedle"><path d="M40 108H150" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="40" cy="108" r="9" fill="#fff"/></g></svg>
+      <span><b>ΑΛΜΑ</b><small id="ljHint"></small></span>
+    </button>
+    <button id="ljL" class="lj-foot" type="button" data-f="0"><svg viewBox="0 0 40 72" aria-hidden="true"><path d="M20 2c10 0 15 9 14 20-1 8-4 12-4 19H11C10 34 6 29 6 20 6 9 11 2 20 2zM11 47h18c1 12-1 23-9 23s-11-11-9-23z" fill="currentColor"/></svg><b>Αριστερό</b></button>
+    <button id="ljR" class="lj-foot" type="button" data-f="1"><svg viewBox="0 0 40 72" aria-hidden="true"><path d="M20 2c10 0 15 9 14 20-1 8-4 12-4 19H11C10 34 6 29 6 20 6 9 11 2 20 2zM11 47h18c1 12-1 23-9 23s-11-11-9-23z" fill="currentColor"/></svg><b>Δεξί</b></button>
+    <button id="ljFeet" class="lj-feet" type="button" hidden><b>ΠΟΔΙΑ ΜΠΡΟΣΤΑ</b><small>Πάτα λίγο πριν την άμμο</small></button>
+  </div>
 </section>
 
 <section id="scrPlat" class="scr play-scr gp" hidden>
@@ -110,6 +128,54 @@
       </div>
     </div>
     <p id="platSub" class="gp-sub"></p>
+  </div>
+</section>
+
+<section id="scrBoard" class="scr play-scr bd" hidden>
+  <div class="bd-top"><button class="exit-btn" type="button" aria-label="Έξοδος" hidden><svg viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Έξοδος</span></button><b class="pName"></b><span id="bdTurn" class="bd-turn" role="status"></span><button id="bdHelp" class="bd-help" type="button" aria-expanded="false" aria-controls="bdRules">Δυνάμεις</button></div>
+  <div id="bdTitle" class="bd-title" hidden>
+    <h2>Ποιον στρατό θα οδηγήσεις;</h2>
+    <div class="bd-armies"><button id="bdSparta" class="bd-army sp" type="button"><i class="bdp" style="--x:0;--y:0"></i>Σπάρτη</button><button id="bdAthens" class="bd-army at" type="button"><i class="bdp" style="--x:0;--y:1"></i>Αθήνα</button></div>
+    <div class="bd-seg" role="group" aria-label="Δυσκολία"><button type="button" data-lv="0">Εύκολο</button><button type="button" data-lv="1">Κανονικό</button></div>
+    <button id="bdCont" class="bd-btn" type="button">Συνέχεια παρτίδας</button>
+  </div>
+  <div id="bdWait" class="bd-title" role="status" hidden>
+    <div class="bd-duo" aria-hidden="true"><i class="bdp" style="--x:0;--y:0"></i><i class="bdp" style="--x:0;--y:1"></i></div>
+    <h2 id="bdWaitT"></h2><p id="bdWaitS"></p>
+  </div>
+  <div id="bdPlay" class="bd-play" hidden>
+    <div id="bdGrid" class="bd-grid" role="group" aria-label="Πίστα"></div>
+    <div class="bd-side">
+      <div id="bdInfo" class="bd-info"><i id="bdPic" class="bdp" hidden></i><p><b id="bdName"></b> <span id="bdTxt"></span></p></div>
+      <div id="bdSetup" class="bd-row" hidden><button id="bdMix" class="bd-btn" type="button">Ανακάτεμα</button><button id="bdGo" class="bd-btn pri" type="button">Μάχη!</button></div>
+      <button id="bdSkip" class="bd-btn" type="button" hidden>Προσπέραση</button>
+    </div>
+  </div>
+  <div id="bdRules" class="bd-rules" hidden><p>Κερδίζει ο μεγαλύτερος αριθμός. Στην ισοπαλία πέφτουν και οι δύο.</p><ul id="bdRoster"></ul><button id="bdClose" class="bd-btn pri" type="button">Πίσω στη μάχη</button></div>
+</section>
+
+<section id="scrDrive" class="scr play-scr gp" hidden>
+  <div class="gp-in">
+    <div class="gp-top"><button class="exit-btn" type="button" aria-label="Έξοδος" hidden><svg viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Έξοδος</span></button><b class="pName"></b><span id="drMsg" class="gp-msg" role="status"></span><span id="drScore" class="gp-score"></span></div>
+    <div class="gp-body">
+      <div id="drZone" class="dr-zone" role="group" aria-label="Τιμόνι: σύρε αριστερά ή δεξιά">
+        <svg id="drWheel" class="dr-wheel" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="84" fill="none" stroke="#0b0c10" stroke-width="30"/><circle cx="100" cy="100" r="84" fill="none" stroke="#3a3f4b" stroke-width="22"/>
+          <path d="M41 40a84 84 0 0 1 24-16M159 40a84 84 0 0 0-24-16M41 160a84 84 0 0 0 24 16M159 160a84 84 0 0 1-24 16" fill="none" stroke="#59606f" stroke-width="22"/>
+          <path d="M89 17h22" stroke="var(--c)" stroke-width="22"/>
+          <path d="M22 92h50l14-10h28l14 10h50v18h-44l-18 20v52H84v-52L66 110H22z" fill="#262a33" stroke="#0b0c10" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="100" cy="103" r="29" fill="var(--c)" stroke="#0b0c10" stroke-width="5"/>
+          <circle cx="83" cy="84" r="8" fill="#15181f"/><circle cx="117" cy="84" r="8" fill="#15181f"/><circle cx="100" cy="103" r="20" fill="#fff"/><ellipse cx="92" cy="101" rx="5.5" ry="7" fill="#15181f"/><ellipse cx="108" cy="101" rx="5.5" ry="7" fill="#15181f"/><circle cx="93" cy="100" r="2" fill="#fff"/><circle cx="109" cy="100" r="2" fill="#fff"/><ellipse cx="100" cy="111" rx="4" ry="2.8" fill="#15181f"/>
+        </svg>
+        <i class="dr-bar"><i id="drBar"></i></i>
+      </div>
+      <div class="gp-right">
+        <button id="drTurbo" class="gp-btn dr-turbo" type="button"><span>ΤΟΥΡΜΠΟ</span><span class="dr-dots" aria-hidden="true"><i></i><i></i><i></i></span></button>
+        <button id="drDrift" class="gp-btn dr-drift" type="button">ΝΤΡΙΦΤ</button>
+        <button id="drBrake" class="gp-btn dr-brake" type="button">ΦΡΕΝΟ</button>
+      </div>
+    </div>
+    <p id="drSub" class="gp-sub"></p>
   </div>
 </section>
 
@@ -158,13 +224,15 @@
       </div>
       <div id="hand" class="hand"></div>
       <div class="xr-btns">
-        <button id="btnThrow" class="cbtn throw" type="button"><i>🃏</i>ΠΕΤΑ</button>
-        <button id="btnTake" class="cbtn take" type="button"><i>✋</i>ΠΑΡΕ ΤΑ</button>
+        <button id="btnThrow" class="cbtn throw" type="button">ΠΕΤΑ</button>
+        <button id="btnTake" class="cbtn take" type="button">ΠΑΡΕ ΤΑ</button>
         <div id="ckSay" class="ck-say" hidden></div>
       </div>
     </div>
     <p id="cardsSub" class="xr-sub"></p>
-    <div id="cardsHint" class="xr-hint"></div>
+    <div id="cardsTime" class="xr-time" aria-hidden="true" hidden><i></i></div>
+    <div id="cardsHint" class="xr-hint" role="status"></div>
+    <div id="xrBoom" class="xr-boom" aria-hidden="true"><b>ΞΕΡΗ!</b></div>
     <button id="btnLast" class="ck-last" type="button" hidden>ΤΕΛΕΥΤΑΙΟ!</button>
     <button id="btnCatch" class="ck-catch" type="button" hidden>ΠΙΑΣ' ΤΟΝ!<small></small></button>
     <div id="ckPick" class="ck-pick" hidden>
@@ -192,6 +260,7 @@
 <script src="js/vendor/peerjs.min.js"></script>
 <script src="js/common.js"></script>
 <script src="js/chroma-cards.js"></script>
+<script src="js/xeri-cards.js"></script>
 <script src="js/controller.js"></script>
 </body>
 </html>
