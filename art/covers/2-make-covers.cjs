@@ -13,7 +13,7 @@ const C = {
   race: ['#ff6b3d', 1.6, 75, 62], trail: ['#9bd35a', 1.4, 50, 60], longjump: ['#3da9ff', 1, 50, 50], panda: ['#7cc84a', 1.4, 60, 35],
   sumo: ['#ff7a2e', 1, 50, 40], who: ['#b98cff', 1.15, 50, 30, 1], ball: ['#ff5a8a', 1.45, 78, 82], chroma: ['#ffc21a', 1.8, 50, 22],
   pandagazi: ['#ff8a2e', 1, 50, 50], falagga: ['#e9b45a', 1, 50, 0],
-  hedgehog: ['#ffc93d', 1.3, 45, 45], karaoke: ['#ff5ac8', 1.35, 50, 62],
+  hedgehog: ['#ffc93d', 1.3, 45, 45], karaoke: ['#ff5ac8', 1.35, 50, 62], quiz: ['#ffd98a', 1.45, 0, 72],
 };
 (async () => {
   const b = await chromium.launch({ executablePath: '/ms-playwright/chromium-1254/chrome-linux64/chrome' });

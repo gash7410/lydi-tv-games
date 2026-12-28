@@ -8,7 +8,7 @@
 <title>Χειριστήριο — Lydi TV Games</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@700&family=Noto+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@700&family=Commissioner:wght@600;700;800&family=Dela+Gothic+One&family=Noto+Sans:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/controller.css">
 </head>
 <body>
@@ -184,6 +184,16 @@
   <p id="choiceMsg" class="joy-msg"></p>
   <div id="choices" class="choices"></div>
   <p id="choiceSub" class="play-sub"></p>
+</section>
+
+<section id="scrQuiz" class="scr play-scr quiz-scr" hidden>
+  <div class="qz-who"><i id="qzFace" class="qz-face" aria-hidden="true"></i><b class="pName"></b><span id="qzPts"></span></div>
+  <p id="qzMsg" class="qz-msg" aria-live="polite"></p>
+  <p id="qzSub" class="qz-sub"></p>
+  <i id="qzBig" class="qz-face" aria-hidden="true"></i>
+  <div id="qzDome" class="qz-dome"><button id="qzBtn" type="button"></button></div>
+  <div id="qzKeys" class="qz-keys"></div>
+  <div id="qzPick" class="qz-pick"></div>
 </section>
 
 <section id="scrMic" class="scr play-scr" hidden>

@@ -1,0 +1,13 @@
+#!/bin/bash
+# Γραφικά του κουίζ «Πάντα ξέρω!» από τη συνδρομή ChatGPT. Κάθε σκηνή έχει ίδια κάμερα με το idle.jpg.
+cd "$(dirname "$0")"; G=/data/home/.local/bin/gpt-image
+KEEP="Edit this exact image. Keep the camera, framing, background curtains, marquee screen, spotlights, floor, the four coloured podiums with their red buttons and the size and position of every character pixel-aligned with the original. Same 3D animated film look, same clothes. No text anywhere. The marquee screen stays empty dark blue. Characters must stay inside their own podium width and not overlap neighbours."
+r(){ [ -s "$1" ] || $G "$2" "$1" --aspect 16:9 --image idle.jpg || $G "$2" "$1" --aspect 16:9 --image idle.jpg; }
+r empty.jpg "$KEEP Change only two things: remove the four contestants completely so the podiums stand empty with the teal curtain behind them, and the panda host has his mouth closed in a warm smile, in exactly the same pose and head position."
+r cheer.jpg "$KEEP Change only the expressions and arms: all four contestants (fox, seal, owl, goat) celebrate a win with joy, big open smiles, arms raised close to the body; the panda host cheers with a wide open happy mouth and raised thumb."
+r sad.jpg "$KEEP Change only the expressions and arms: all four contestants (fox, seal, owl, goat) are comically disappointed, droopy ears, frowning, one hand on the forehead or cheek; the panda host winces with a sympathetic grimace and one paw on his cheek."
+r pied.jpg "$KEEP Change only the contestants: all four contestants (fox, seal, owl, goat) have just been hit in the face by a cream pie, faces covered in white whipped cream with a tin plate sliding off, cream dripping on their clothes and on the podium tops, funny surprised arms; the panda host laughs out loud with eyes closed, pointing."
+r soot.jpg "$KEEP Change only the contestants: a harmless cartoon bomb has just gone off: all four contestants (fox, seal, owl, goat) are covered in black soot with frizzy smoking fur, wide blinking white eyes and a dazed look, small wisps of grey smoke; the panda host covers his eyes with one paw, laughing nervously."
+s(){ [ -s "$1" ] || $G "$2" "$1" --aspect 1:1 || $G "$2" "$1" --aspect 1:1; }
+s pie-raw.jpg "A single whipped cream pie in a shiny tin plate seen from a three quarter angle, 3D animated film style, glossy, centred, full object visible, on a perfectly flat uniform pure magenta #ff00ff background, no shadow on the background, no text."
+s bomb-raw.jpg "A single round black cartoon bomb with a short curled rope fuse, unlit, glossy highlights, 3D animated film style, centred, full object visible, on a perfectly flat uniform pure magenta #ff00ff background, no shadow on the background, no text."

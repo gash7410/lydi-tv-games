@@ -17,7 +17,7 @@
     ? 'Ακόμα συνδέεται… Έλεγξε ότι το κινητό έχει internet.'
     : 'Ακόμα συνδέεται… Βάλε το κινητό στο ίδιο Wi‑Fi με την τηλεόραση (όχι δεδομένα κινητής ή Wi‑Fi επισκεπτών).';
 
-  function show(id) { ['#scrJoin', '#scrWait', '#scrPad', '#scrBlow', '#scrTap', '#scrRun', '#scrPlat', '#scrChoice', '#scrCards', '#scrMic', '#scrDrive', '#scrBoard', '#scrLj'].forEach((s) => ($(s).hidden = s !== id)); }
+  function show(id) { ['#scrJoin', '#scrWait', '#scrPad', '#scrBlow', '#scrTap', '#scrRun', '#scrPlat', '#scrChoice', '#scrCards', '#scrMic', '#scrDrive', '#scrBoard', '#scrLj', '#scrQuiz'].forEach((s) => ($(s).hidden = s !== id)); }
   const sendMsg = (m) => { if (conn && conn.open) try { conn.send(m); } catch (e) {} };
   function setConn(ok, t) { const c = $('#conn'); c.textContent = t; c.classList.toggle('ok', !!ok); }
 
@@ -292,6 +292,11 @@
     if (s.phase === 'play' && s.ctrl && s.ctrl.mode === 'choice') {
       if ($('#scrChoice').hidden) { show('#scrChoice'); vibrate(30); }
       renderChoice(s.ctrl);
+      return;
+    }
+    if (s.phase === 'play' && s.ctrl && s.ctrl.mode === 'quiz') {
+      if ($('#scrQuiz').hidden) { show('#scrQuiz'); vibrate(30); }
+      renderQuiz(s.ctrl);
       return;
     }
     show('#scrWait');
@@ -1235,6 +1240,73 @@
     });
     $('#choiceMsg').textContent = c.label || '';
     $('#choiceSub').textContent = c.sub || '';
+  }
+
+  // ---------- Πάντα ξέρω!: κόκκινο κουμπί, 4 απαντήσεις, λίστα στόχων ----------
+  const QZ_SHAPES = ['<circle cx="10" cy="10" r="9"/>', '<path d="M10 1.5 19.5 18.5H.5z"/>', '<rect x="2" y="2" width="16" height="16"/>', '<path d="M10 0 20 10 10 20 0 10z"/>'];
+  let qz = null, qzSent = '', qzList = '';
+  const qzStep = (c) => [c.q, c.view, c.label].join('|'); // κάθε βήμα δέχεται ένα πάτημα
+  $('#qzBtn').addEventListener('pointerdown', () => {
+    if (!qz || $('#qzBtn').disabled) return;
+    $('#qzBtn').disabled = true; vibrate(25); sendMsg({ type: 'tap' });
+  });
+  $('#qzBtn').addEventListener('click', () => { // πληκτρολόγιο ή αναγνώστης οθόνης
+    if (!qz || $('#qzBtn').disabled) return;
+    $('#qzBtn').disabled = true; sendMsg({ type: 'tap' });
+  });
+  function qzAnswer(i, b) {
+    if (!qz || !qz.active || qzSent === qzStep(qz)) return;
+    qzSent = qzStep(qz);
+    b.classList.add('picked'); b.parentElement.classList.add('off');
+    vibrate(20); sendMsg({ type: 'ans', i, q: qz.q });
+  }
+  QZ_SHAPES.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'k' + i;
+    b.innerHTML = `<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">${s}</svg><span></span>`;
+    b.addEventListener('click', () => b.disabled || qzAnswer(i, b));
+    $('#qzKeys').append(b);
+  });
+  function renderQuiz(c) {
+    qz = c;
+    const sent = qzSent === qzStep(c), keys = c.view === 'keys';
+    $('#qzFace').style.backgroundImage = $('#qzBig').style.backgroundImage = `url(img/quiz/face-${c.seat}.jpg)`;
+    $('#qzPts').textContent = c.pts;
+    $('#qzMsg').textContent = c.label || '';
+    $('#qzSub').textContent = c.sub || ''; $('#qzSub').hidden = !c.sub;
+    $('#scrQuiz').dataset.view = c.view;
+    $('#qzDome').hidden = !c.dome;
+    $('#qzBtn').textContent = c.dome || '';
+    $('#qzBtn').disabled = !(keys ? c.domeOn : c.active);
+    const box = $('#qzKeys');
+    box.hidden = !keys;
+    if (keys) {
+      box.classList.toggle('off', !c.active || sent);
+      [...box.children].forEach((b, i) => {
+        const dead = c.dead.includes(i);
+        b.querySelector('span').textContent = c.opts[i];
+        b.disabled = !c.active || dead;
+        b.classList.toggle('dead', dead);
+        b.classList.toggle('picked', c.picked === i || (sent && c.picked == null && b.classList.contains('picked')));
+        b.classList.toggle('good', c.correct === i);
+        b.classList.toggle('bad', c.correct != null && c.picked === i && c.correct !== i);
+      });
+    }
+    const pick = $('#qzPick');
+    pick.hidden = c.view !== 'pick';
+    if (c.view !== 'pick') { qzList = ''; return; }
+    const sig = JSON.stringify([c.q, c.items]);
+    if (sig === qzList) return;
+    qzList = sig; pick.classList.remove('off');
+    pick.replaceChildren(...c.items.map((o, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = o.seat == null ? 'lvl' : 's' + o.seat;
+      if (c.on === i) b.classList.add('on');
+      b.innerHTML = (o.seat == null ? '' : `<i class="qz-face" style="background-image:url(img/quiz/face-${o.seat}.jpg)"></i>`) + '<span><b></b><small></small></span>';
+      b.querySelector('b').textContent = o.name; b.querySelector('small').textContent = o.sub;
+      b.addEventListener('click', () => qzAnswer(i, b));
+      return b;
+    }));
   }
 
   // ---------- Καραόκε: το κινητό γίνεται μικρόφωνο ----------
