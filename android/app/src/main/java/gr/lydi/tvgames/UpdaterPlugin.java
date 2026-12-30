@@ -157,10 +157,10 @@ public class UpdaterPlugin extends Plugin {
                 if (apk.exists()) apk.delete();
                 if (!part.renameTo(apk)) throw new Exception("δεν αποθηκεύτηκε το αρχείο");
 
-                // έλεγχος: είναι όντως Lydi TV Games;
+                // έλεγχος: είναι όντως Lydi Show TV Games;
                 PackageInfo pi = getContext().getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
                 if (pi == null || !getContext().getPackageName().equals(pi.packageName)) {
-                    throw new Exception("το αρχείο δεν είναι το Lydi TV Games");
+                    throw new Exception("το αρχείο δεν είναι το Lydi Show TV Games");
                 }
                 JSObject r = new JSObject();
                 r.put("code", codeOf(pi));
@@ -198,7 +198,7 @@ public class UpdaterPlugin extends Plugin {
         }
     }
 
-    // Android 8+: ο χρήστης επιτρέπει μία φορά στο Lydi TV Games να εγκαθιστά εφαρμογές.
+    // Android 8+: ο χρήστης επιτρέπει μία φορά στο Lydi Show TV Games να εγκαθιστά εφαρμογές.
     private void openInstallSettings() {
         Context c = getContext();
         try {

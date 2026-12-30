@@ -1,0 +1,20 @@
+#!/bin/bash
+# Δεύτερη παρτίδα για τους 10 γύρους: νέες πόζες (ίδια κάμερα με idle.jpg), αντικείμενα και ψεύτικες διαφημίσεις.
+cd "$(dirname "$0")"; G=/data/home/.local/bin/gpt-image
+KEEP="Edit this exact image. Keep the camera, framing, background curtains, marquee screen, spotlights, floor, the four coloured podiums with their red buttons and the size and position of every character pixel-aligned with the original. Same 3D animated film look. No text anywhere. The marquee screen stays empty dark blue. Characters must stay inside their own podium width and not overlap neighbours. The panda host must stay in the same place and not reach further right than in the original."
+r(){ [ -s "$1" ] || $G "$2" "$1" --aspect 16:9 --image idle.jpg || $G "$2" "$1" --aspect 16:9 --image idle.jpg; }
+r beard.jpg "$KEEP Change only faces: all four contestants (fox, seal, owl, goat) suddenly wear absurdly long, bushy, fake-looking beards and moustaches that hang down over the podium tops, each a different silly style and colour (fox: curly black, seal: huge white Santa beard, owl: grey wizard beard, goat: giant braided ginger beard), looking down at them shocked and embarrassed; the panda host laughs mischievously while stroking a small fake moustache."
+r barrel.jpg "$KEEP Change only clothes and expressions: all four contestants (fox, seal, owl, goat) have lost everything in a bet and wear only a wooden barrel with metal hoops held by two shoulder straps instead of their clothes, embarrassed pouting faces, empty paws raised in a shrug; the panda host shrugs with an apologetic cheeky grin."
+r sneak.jpg "$KEEP Change only expressions and arms: all four contestants (fox, seal, owl, goat) are sneaky thieves with a guilty grin, eyes glancing left to the panda, one paw holding a finger to the lips for silence and the other hugging a small bundle of green bamboo stalks; the panda host is fast asleep standing up, leaning on his microphone stand, eyes closed, mouth slightly open, a snot bubble at his nose, wearing a blue striped nightcap."
+r slipper.jpg "$KEEP Change only the characters: all four contestants (fox, seal, owl, goat) have just been bonked on the head by a flying house slipper: a pink fluffy slipper sits on top of each head, one small bump, dizzy crossed eyes, tongue slightly out, little yellow stars around the head; the panda host is wide awake and comically furious, frowning, wearing a crooked blue striped nightcap, waving a pink fluffy slipper in his raised paw close to his body."
+s(){ [ -s "$1" ] || $G "$2" "$1" --aspect 1:1 || $G "$2" "$1" --aspect 1:1; }
+K="3D animated film style, glossy, centred, full object visible with margin, on a perfectly flat uniform pure green #00ff00 background, no shadow on the background, no text."
+s slipper-raw.jpg "A single pink fluffy grandma house slipper seen from the side, three quarter angle, $K"
+s pigeon-raw.jpg "A single chubby grey city pigeon flying to the right, side view, wings spread wide, wearing tiny aviator goggles, cheeky smug expression, $K"
+a(){ [ -s "$1" ] || $G "$2" "$1" --aspect 16:9 || $G "$2" "$1" --aspect 16:9; }
+A="Parody TV commercial product shot, 3D animated film style, bright saturated studio, humorous, product and characters on the RIGHT half of the frame, LEFT half is an empty plain simple background for a caption, absolutely no text, no letters, no logos."
+a ad-0.jpg "$A A fancy golden soda can shaped like a bamboo stalk with ice and splashes, a chubby panda in sunglasses drinks from it with a straw. Deep teal background."
+a ad-1.jpg "$A A completely white embarrassed zebra in a bathtub full of foam holding a shampoo bottle, its black stripes floating off in the water. Deep purple background."
+a ad-2.jpg "$A A happy octopus on a beach towel wearing eight different colourful flip-flops, one on each tentacle. Deep blue background."
+a ad-3.jpg "$A A nervous chicken airline pilot in cap and uniform, sitting in a tiny cardboard aeroplane with taped wings held up by two party balloons. Deep warm orange-brown background."
+echo DONE

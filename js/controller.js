@@ -1248,11 +1248,41 @@
   const qzStep = (c) => [c.q, c.view, c.label].join('|'); // κάθε βήμα δέχεται ένα πάτημα
   $('#qzBtn').addEventListener('pointerdown', () => {
     if (!qz || $('#qzBtn').disabled) return;
+    if (qz.multi) { vibrate(12); return sendMsg({ type: 'tap' }); } // συνεχόμενα πατήματα (κλέβουμε μπαμπού)
     $('#qzBtn').disabled = true; vibrate(25); sendMsg({ type: 'tap' });
   });
-  $('#qzBtn').addEventListener('click', () => { // πληκτρολόγιο ή αναγνώστης οθόνης
+  $('#qzBtn').addEventListener('click', (e) => { // πληκτρολόγιο ή αναγνώστης οθόνης
     if (!qz || $('#qzBtn').disabled) return;
+    if (qz.multi) { if (!e.detail) sendMsg({ type: 'tap' }); return; } // με δάχτυλο το έστειλε ήδη το pointerdown
     $('#qzBtn').disabled = true; sendMsg({ type: 'tap' });
+  });
+  $('#qzBig').addEventListener('click', () => { // η φάτσα σου φωνάζει στην τηλεόραση
+    const b = $('#qzBig'); vibrate(15); sendMsg({ type: 'extra' });
+    b.classList.remove('yell'); void b.offsetWidth; b.classList.add('yell');
+  });
+  // «Στο περίπου»: αριθμός με μπάρα και κουμπιά −/+ (κρατημένα τρέχουν όλο και πιο γρήγορα)
+  const qzN = { key: '', v: 0, t: null };
+  function qzShow(v) {
+    const c = qz, n = Math.round((v - c.lo) / c.step);
+    qzN.v = Math.min(c.hi, Math.max(c.lo, c.lo + n * c.step));
+    $('#qzRange').value = qzN.v;
+    $('#qzVal').textContent = (c.unit ? String(qzN.v).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : qzN.v) + (c.unit ? ' ' + c.unit : '');
+  }
+  $('#qzRange').addEventListener('input', () => qz && qzShow(+$('#qzRange').value));
+  [['#qzMinus', -1], ['#qzPlus', 1]].forEach(([id, d]) => {
+    const stop = () => { clearTimeout(qzN.t); qzN.t = null; };
+    $(id).addEventListener('pointerdown', () => {
+      stop(); let k = 0;
+      const run = () => { if (!qz || qz.view !== 'num') return stop(); qzShow(qzN.v + d * qz.step * (k > 30 ? 10 : k > 14 ? 3 : 1)); k++; qzN.t = setTimeout(run, k === 1 ? 380 : 75); };
+      vibrate(10); run();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((e) => $(id).addEventListener(e, stop));
+    $(id).addEventListener('click', (e) => { if (!e.detail && qz) qzShow(qzN.v + d * qz.step); });
+    $(id).addEventListener('contextmenu', (e) => e.preventDefault());
+  });
+  $('#qzLock').addEventListener('click', () => {
+    if (!qz || qz.view !== 'num' || $('#qzLock').disabled) return;
+    $('#qzLock').disabled = true; vibrate(25); sendMsg({ type: 'ans', i: 0, v: qzN.v, q: qz.q });
   });
   function qzAnswer(i, b) {
     if (!qz || !qz.active || qzSent === qzStep(qz)) return;
@@ -1278,13 +1308,22 @@
     $('#qzDome').hidden = !c.dome;
     $('#qzBtn').textContent = c.dome || '';
     $('#qzBtn').disabled = !(keys ? c.domeOn : c.active);
+    $('#qzBig').disabled = !c.shout;
+    $('#qzNum').hidden = c.view !== 'num';
+    if (c.view === 'num' && qzN.key !== c.q + '') { // νέα ερώτηση: ξεκινά από τυχαίο σημείο, για να μη δίνει στοιχείο
+      qzN.key = c.q + ''; $('#qzLock').disabled = false;
+      const r = $('#qzRange'); r.min = c.lo; r.max = c.hi; r.step = c.step;
+      qzShow(c.lo + (c.hi - c.lo) * (0.2 + Math.random() * 0.6));
+    }
+    if (c.view !== 'num') qzN.key = '';
     const box = $('#qzKeys');
     box.hidden = !keys;
     if (keys) {
       box.classList.toggle('off', !c.active || sent);
       [...box.children].forEach((b, i) => {
         const dead = c.dead.includes(i);
-        b.querySelector('span').textContent = c.opts[i];
+        b.hidden = i >= c.opts.length;
+        b.querySelector('span').textContent = c.opts[i] || '';
         b.disabled = !c.active || dead;
         b.classList.toggle('dead', dead);
         b.classList.toggle('picked', c.picked === i || (sent && c.picked == null && b.classList.contains('picked')));

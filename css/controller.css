@@ -888,12 +888,28 @@ body:has(#scrQuiz:not([hidden])) { background: #3d0b12; }
 .qz-keys.off .picked, .qz-keys.off .good { outline: 5px solid #fff; outline-offset: -5px; }
 .qz-keys.off .bad { outline-color: transparent; text-decoration: line-through; text-decoration-thickness: 3px; }
 .qz-keys .dead { text-decoration: line-through; text-decoration-thickness: 3px; }
-#qzBig { display: none; }
+#qzBig { display: none; position: relative; padding: 0; font: 400 19px/1 var(--show); color: #fff; touch-action: manipulation; }
+#qzBig span { position: absolute; left: 50%; bottom: -16px; translate: -50% 0; padding: 11px 18px; border-radius: 99px; background: #ffd98a; color: #2a1f00; white-space: nowrap; }
+#qzBig:disabled span { display: none; }
+#qzBig.yell { animation: qzYell .32s ease-out; }
+@keyframes qzYell { 40% { transform: scale(1.12) rotate(-5deg); } 70% { transform: scale(.97) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { #qzBig.yell { animation: none; } }
+.quiz-scr :is(button, input):focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+.qz-num { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 34px; padding-bottom: 24px; }
+.qz-num[hidden], .qz-keys button[hidden] { display: none; }
+.qz-num output { font: 400 clamp(34px, 11.5vw, 52px)/1.15 var(--show); color: #ffd98a; text-align: center; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.qz-dial { display: flex; align-items: center; gap: 14px; }
+.qz-dial button { flex: none; width: 66px; height: 66px; padding: 0 0 5px; border: 0; border-radius: 50%; background: #24406b; color: #fff; font: 400 36px/1 var(--show); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.qz-dial button:active { background: #3a5f99; }
+.qz-dial input { flex: 1; min-width: 0; height: 52px; margin: 0; accent-color: #ffd98a; touch-action: none; }
+#qzLock { min-height: 76px; border: 0; border-radius: 18px; background: #e0262f; color: #fff; font: 400 28px/1 var(--show); touch-action: manipulation; }
+#qzLock:active, #qzLock:disabled { background: #6d3036; }
 .quiz-scr[data-view="wait"] #qzBig { display: block; width: min(230px, 58vw, 34vh); height: auto; aspect-ratio: 1; margin: auto; border: 7px solid var(--c); }
 .qz-pick { flex: 1; min-height: 0; display: grid; align-content: start; gap: 14px; margin-top: 14px; }
 .qz-pick button { display: flex; align-items: center; gap: 16px; min-height: 116px; padding: 10px 18px; border: 0; border-radius: 16px; text-align: left; color: #fff; background: #24406b; font: 700 17px/1.3 'Commissioner', 'Noto Sans', sans-serif; touch-action: manipulation; }
 .qz-pick b { display: block; font-size: 23px; font-weight: 800; overflow-wrap: anywhere; } .qz-pick small { font-size: 17px; }
 .qz-pick .qz-face { width: 76px; height: 76px; }
+.qz-pick button:first-child:nth-last-child(4), .qz-pick button:first-child:nth-last-child(4) ~ button { min-height: 84px; }
 .qz-pick .s0 { background: #b3141f; } .qz-pick .s1 { background: #1a56b8; } .qz-pick .s2 { background: #7d24a0; } .qz-pick .s3 { background: #f2b81a; color: #2a1f00; }
 .qz-pick .on { outline: 4px solid #ffd98a; outline-offset: 2px; }
 .qz-pick.off button { opacity: .45; } .qz-pick.off .picked { opacity: 1; }
